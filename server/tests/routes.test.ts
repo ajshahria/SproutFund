@@ -21,9 +21,6 @@ afterAll(async () => {
 const id = '64b000000000000000000001';
 
 test.each([
-  ['get', '/campaigns'],
-  ['get', '/campaigns/top'],
-  ['get', `/campaigns/${id}`],
   ['get', '/stats/public'],
 ] as const)('public %s %s returns 501', async (method, path) => {
   const res = await request(app)[method](`/api/v1${path}`);

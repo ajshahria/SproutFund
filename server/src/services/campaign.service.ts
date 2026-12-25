@@ -1,0 +1,190 @@
+import mongoose, { type ClientSession } from 'mongoose';
+import { Campaign } from '../models/Campaign';
+import { Contribution } from '../models/Contribution';
+import { User } from '../models/User';
+import { AppError } from '../utils/AppError';
+import type {
+  AllCampaignsQuery,
+  CreateCampaignInput,
+  ListCampaignsQuery,
+  NewCampaignStatus,
+  UpdateCampaignInput,
+} from '../validators/campaign.validator';
+import { sendEmail } from './email.service';
+import { notify } from './notification.service';
+
+interface Actor {
+  user_email: string;
+  display_name: string;
+  role: 'supporter' | 'creator' | 'admin';
+  status: 'active' | 'suspended';
+}
+
+const notFound = () => new AppError(404, 'Campaign not found', 'NOT_FOUND');
+const notOwner = () => new AppError(403, 'This campaign belongs to someone else', 'FORBIDDEN');
+
+export async function createCampaign(input: CreateCampaignInput, creator: Actor) {
+  if (creator.status === 'suspended') {
+    throw new AppError(403, 'Your account is suspended, so you cannot add campaigns', 'ACCOUNT_SUSPENDED');
+  }
+  return Campaign.create({ ...input, creator_name: creator.display_name, creator_email: creator.user_email });
+}
+
+/** The public view, so only approved campaigns. */
+export async function getPublicCampaign(id: string) {
+  const campaign = await Campaign.findOne({ _id: id, status: 'approved' });
+  if (!campaign) throw notFound();
+  return campaign;
+}
+
+// _id breaks ties, so a campaign never shows on two pages
+const SORTS: Record<ListCampaignsQuery['sort'], Record<string, 1 | -1>> = {
+  newest: { createdAt: -1, _id: -1 },
+  ending_soon: { deadline: 1, _id: 1 },
+  most_funded: { amount_raised: -1, _id: 1 },
+  goal_low: { funding_goal: 1, _id: 1 },
+  goal_high: { funding_goal: -1, _id: 1 },
+};
+
+/** Approved campaigns whose deadline has not passed. */
+export async function searchCampaigns(query: ListCampaignsQuery) {
+  const { search, category, minGoal, maxGoal, deadlineBefore, sort, page, limit } = query;
+
+  const filters: Record<string, unknown>[] = [{ status: 'approved', deadline: { $gt: new Date() } }];
+  if (category) filters.push({ category });
+  if (minGoal !== undefined) filters.push({ funding_goal: { $gte: minGoal } });
+  if (maxGoal !== undefined) filters.push({ funding_goal: { $lte: maxGoal } });
+  if (deadlineBefore) filters.push({ deadline: { $lt: deadlineBefore } });
+  if (search) {
+    const pattern = { $regex: search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' };
+    filters.push({ $or: [{ campaign_title: pattern }, { campaign_story: pattern }, { creator_name: pattern }] });
+  }
+
+  const [result] = await Campaign.aggregate([
+    { $match: { $and: filters } },
+    { $sort: SORTS[sort] },
+    { $facet: { items: [{ $skip: (page - 1) * limit }, { $limit: limit }], count: [{ $count: 'total' }] } },
+  ]);
+  const total: number = result.count[0]?.total ?? 0;
+  return { data: result.items, meta: { page, limit, total, totalPages: Math.ceil(total / limit) } };
+}
+
+export const listTopCampaigns = () =>
+  Campaign.find({ status: 'approved' }).sort({ amount_raised: -1, _id: 1 }).limit(6);
+
+export const listAllCampaigns = ({ status }: AllCampaignsQuery) =>
+  Campaign.find(status ? { status } : {}).sort({ createdAt: -1 });
+
+export const listCreatorCampaigns = (creatorEmail: string) =>
+  Campaign.find({ creator_email: creatorEmail }).sort({ deadline: -1 });
+
+export async function updateCampaign(id: string, input: UpdateCampaignInput, creator: Actor) {
+  const campaign = await Campaign.findOneAndUpdate({ _id: id, creator_email: creator.user_email }, input, {
+    returnDocument: 'after',
+  });
+  if (!campaign) throw (await Campaign.exists({ _id: id })) ? notOwner() : notFound();
+  return campaign;
+}
+
+/** Tells the creator inside the app. Call emailCreator with the same text after the transaction. */
+const notifyCreator = (creatorEmail: string, message: string, session: ClientSession) =>
+  notify({ message, toEmail: creatorEmail, actionRoute: '/dashboard/my-campaigns' }, session);
+
+const escapeHtml = (value: string) =>
+  value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+
+const emailCreator = (creatorEmail: string, subject: string, message: string) =>
+  sendEmail({ to: creatorEmail, subject, html: `<p>${escapeHtml(message)}</p>` });
+
+// New status -> the statuses it can follow
+const ALLOWED_FROM: Record<NewCampaignStatus, ('pending' | 'approved' | 'suspended')[]> = {
+  approved: ['pending', 'suspended'],
+  rejected: ['pending'],
+  suspended: ['approved'],
+};
+
+export async function changeCampaignStatus(id: string, status: NewCampaignStatus) {
+  const { campaign, message } = await mongoose.connection.transaction(async (session) => {
+    const campaign = await Campaign.findOneAndUpdate(
+      { _id: id, status: { $in: ALLOWED_FROM[status] } },
+      { status },
+      { returnDocument: 'after', session },
+    );
+    if (!campaign) {
+      const current = await Campaign.findById(id).session(session);
+      if (!current) throw notFound();
+      throw new AppError(409, `A campaign that is ${current.status} cannot be ${status}`, 'INVALID_STATUS_CHANGE');
+    }
+    const message = `Your campaign "${campaign.campaign_title}" was ${status}.`;
+    await notifyCreator(campaign.creator_email, message, session);
+    return { campaign, message };
+  });
+  await emailCreator(campaign.creator_email, `Campaign ${status}`, message);
+  return campaign;
+}
+
+type DeleteActor = Pick<Actor, 'role' | 'user_email'>;
+
+/**
+ * Deletes a campaign and refunds its approved and pending contributions.
+ * Use it to join a larger transaction; otherwise use deleteCampaign.
+ */
+export async function deleteCampaignInSession(id: string, actor: DeleteActor, session: ClientSession) {
+  const campaign = await Campaign.findById(id).session(session);
+  if (!campaign) throw notFound();
+  const isAdmin = actor.role === 'admin';
+  if (!isAdmin && campaign.creator_email !== actor.user_email) throw notOwner();
+
+  const refundable = { campaign_id: campaign._id, status: { $in: ['approved' as const, 'pending' as const] } };
+  const contributions = await Contribution.find(refundable).session(session);
+
+  let approvedTotal = 0;
+  const refunds = new Map<string, number>();
+  for (const { supporter_email, contribution_amount, status } of contributions) {
+    refunds.set(supporter_email, (refunds.get(supporter_email) ?? 0) + contribution_amount);
+    if (status === 'approved') approvedTotal += contribution_amount;
+  }
+
+  if (isAdmin) {
+    // The platform covers whatever the creator already withdrew
+    await User.updateOne(
+      { user_email: campaign.creator_email },
+      [{ $set: { raised_credits: { $max: ['$reserved_credits', { $subtract: ['$raised_credits', approvedTotal] }] } } }],
+      { session, updatePipeline: true },
+    );
+  } else {
+    const { matchedCount } = await User.updateOne(
+      {
+        user_email: campaign.creator_email,
+        $expr: { $gte: [{ $subtract: ['$raised_credits', '$reserved_credits'] }, approvedTotal] },
+      },
+      { $inc: { raised_credits: -approvedTotal } },
+      { session },
+    );
+    if (matchedCount === 0) {
+      throw new AppError(
+        409,
+        'You cannot delete this campaign because its credits were already withdrawn or requested',
+        'CREDITS_WITHDRAWN',
+      );
+    }
+  }
+
+  for (const [user_email, credits] of refunds) {
+    await User.updateOne({ user_email }, { $inc: { credits } }, { session });
+  }
+  await Contribution.updateMany(refundable, { status: 'refunded' }, { session });
+  await Campaign.deleteOne({ _id: campaign._id }, { session });
+  return campaign;
+}
+
+export async function deleteCampaign(id: string, actor: DeleteActor) {
+  const byAdmin = actor.role === 'admin';
+  const { campaign, message } = await mongoose.connection.transaction(async (session) => {
+    const campaign = await deleteCampaignInSession(id, actor, session);
+    const message = `Your campaign "${campaign.campaign_title}" was deleted by an admin. Its supporters were refunded.`;
+    if (byAdmin) await notifyCreator(campaign.creator_email, message, session);
+    return { campaign, message };
+  });
+  if (byAdmin) await emailCreator(campaign.creator_email, 'Campaign deleted', message);
+}
