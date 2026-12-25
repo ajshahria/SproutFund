@@ -4,6 +4,7 @@ import { Contribution } from '../models/Contribution';
 import { User } from '../models/User';
 import { AppError } from '../utils/AppError';
 import type { CreateContributionInput, MyContributionsQuery } from '../validators/contribution.validator';
+import { sendEmail } from './email.service';
 import { notify } from './notification.service';
 
 interface Supporter {
@@ -76,3 +77,45 @@ export async function listSupporterContributions(supporterEmail: string, query: 
 
 export const listContributionsToReview = (creatorEmail: string) =>
   Contribution.find({ creator_email: creatorEmail, status: 'pending' }).sort({ current_date: 1, _id: 1 });
+
+const escapeHtml = (value: string) =>
+  value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+
+/** Approves or rejects a pending contribution to one of the creator's campaigns, and moves its credits. */
+export async function reviewContribution(id: string, status: 'approved' | 'rejected', creatorEmail: string) {
+  const { contribution, message } = await mongoose.connection.transaction(async (session) => {
+    // Only a pending contribution matches, so its credits move once
+    const contribution = await Contribution.findOneAndUpdate(
+      { _id: id, creator_email: creatorEmail, status: 'pending' },
+      { status },
+      { returnDocument: 'after', session },
+    );
+    if (!contribution) {
+      const current = await Contribution.findById(id).session(session);
+      if (!current) throw new AppError(404, 'Contribution not found', 'NOT_FOUND');
+      if (current.creator_email !== creatorEmail) {
+        throw new AppError(403, 'This contribution is for someone else\'s campaign', 'FORBIDDEN');
+      }
+      throw new AppError(409, `This contribution was already ${current.status}`, 'ALREADY_REVIEWED');
+    }
+
+    const { campaign_id, campaign_title, contribution_amount, supporter_email } = contribution;
+    if (status === 'approved') {
+      await Campaign.updateOne({ _id: campaign_id }, { $inc: { amount_raised: contribution_amount } }, { session });
+      await User.updateOne({ user_email: creatorEmail }, { $inc: { raised_credits: contribution_amount } }, { session });
+    } else {
+      await User.updateOne({ user_email: supporter_email }, { $inc: { credits: contribution_amount } }, { session });
+    }
+
+    const refunded = status === 'rejected' ? ' Your credits were refunded.' : '';
+    const message = `Your contribution of ${contribution_amount} credits to "${campaign_title}" was ${status}.${refunded}`;
+    await notify({ message, toEmail: supporter_email, actionRoute: '/dashboard/my-contributions' }, session);
+    return { contribution, message };
+  });
+  await sendEmail({
+    to: contribution.supporter_email,
+    subject: `Contribution ${status}`,
+    html: `<p>${escapeHtml(message)}</p>`,
+  });
+  return contribution;
+}
