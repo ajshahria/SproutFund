@@ -5,8 +5,7 @@ A crowdfunding platform where supporters fund campaigns with credits, creators w
 > **Status:** in development. The features and setup below describe the planned first release.
 
 - **Live site:** _TODO_
-- **Client repository:** _TODO_
-- **Server repository:** _TODO_
+- **Repository:** https://github.com/ajshahria/SproutFund
 - **Admin email:** _TODO_
 - **Admin password:** _TODO (use a password that is used nowhere else)_
 
@@ -49,16 +48,16 @@ Signup credits cannot be withdrawn. Withdrawal approval only records the payout;
 | Images and email | imgBB, Nodemailer |
 | Hosting | Vercel |
 
-The client and server live in separate repositories. Only the server changes credits, roles or statuses, and every credit change runs in a MongoDB transaction.
+The client and server are separate apps in one repository. Only the server changes credits, roles or statuses, and every credit change runs in a MongoDB transaction.
 
 ## Folder structure
 
-The planned layout of the two repositories.
+The planned layout of the `client/` and `server/` folders.
 
 ### Client
 
 ```text
-sproutfund-client/
+client/
 ├── public/images/
 ├── src/
 │   ├── app/
@@ -110,7 +109,7 @@ sproutfund-client/
 ### Server
 
 ```text
-sproutfund-server/
+server/
 ├── src/
 │   ├── index.ts                # exports the app for Vercel, listens locally
 │   ├── app.ts                  # CORS, JSON, routes, error handler
@@ -139,15 +138,15 @@ sproutfund-server/
 
 You need Node.js, npm, and accounts for MongoDB Atlas, Firebase, Stripe (test mode) and imgBB. Emails also need a Gmail app password.
 
-1. Clone the client and server repositories.
-2. Run `npm install` in each one.
+1. Clone this repository.
+2. Run `npm install` in both `client/` and `server/`.
 3. Create the environment files listed below.
 4. Run the server's seed script to create the admin user and sample campaigns.
 5. Start the server, then the client, with `npm run dev`.
 
 ### Environment variables
 
-**Client: `.env.local`**
+**Client: `client/.env.local`**
 
 ```env
 NEXT_PUBLIC_API_URL=
@@ -158,7 +157,7 @@ NEXT_PUBLIC_FIREBASE_APP_ID=
 NEXT_PUBLIC_IMGBB_API_KEY=
 ```
 
-**Server: `.env`**
+**Server: `server/.env`**
 
 ```env
 MONGODB_URI=
