@@ -84,7 +84,12 @@ export function SidebarDrawer() {
         ref={ref}
         aria-label="Dashboard menu"
         // The dialog itself is only hit when the press lands on the backdrop.
-        onMouseDown={(event) => event.target === event.currentTarget && close()}
+        onMouseDown={(event) => {
+          if (event.target !== event.currentTarget) return;
+          // Otherwise the press takes focus away from the menu button.
+          event.preventDefault();
+          close();
+        }}
         className="m-0 h-dvh max-h-none w-72 max-w-[85vw] flex-col overscroll-contain bg-white text-slate-800 shadow-xl backdrop:bg-slate-900/50 open:flex"
       >
         <div className="flex items-center justify-between gap-3 border-b border-slate-200 p-4">
