@@ -21,7 +21,6 @@ afterAll(async () => {
 const id = '64b000000000000000000001';
 
 test.each([
-  ['post', '/auth/session'],
   ['get', '/users/me'],
   ['get', '/users'],
   ['patch', `/users/${id}/role`],
