@@ -28,3 +28,21 @@ export const updateCampaignSchema = z
 
 export type CreateCampaignInput = z.infer<typeof createCampaignSchema>;
 export type UpdateCampaignInput = z.infer<typeof updateCampaignSchema>;
+
+export const listCampaignsSchema = z.object({
+  search: z.string().trim().max(100).optional(),
+  category: category.optional(),
+  minGoal: z.coerce.number().int().min(0).optional(),
+  maxGoal: z.coerce.number().int().min(0).optional(),
+  deadlineBefore: z.coerce.date().optional(),
+  sort: z.enum(['newest', 'ending_soon', 'most_funded', 'goal_low', 'goal_high']).default('newest'),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(12),
+});
+
+export const allCampaignsSchema = z.object({
+  status: z.enum(['pending', 'approved', 'rejected', 'suspended']).optional(),
+});
+
+export type ListCampaignsQuery = z.infer<typeof listCampaignsSchema>;
+export type AllCampaignsQuery = z.infer<typeof allCampaignsSchema>;
