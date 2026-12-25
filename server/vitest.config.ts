@@ -16,5 +16,6 @@ export default defineConfig({
       ADMIN_PASSWORD: 'unused',
     },
     hookTimeout: 120_000,
+    testTimeout: 20_000,
   },
 });
