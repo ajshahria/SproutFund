@@ -13,12 +13,15 @@ const roles = [
   },
 ];
 
-interface RolePickerProps extends Omit<ComponentProps<"input">, "type"> {
+interface RolePickerProps
+  extends Omit<ComponentProps<"input">, "type" | "value" | "checked"> {
+  /** The chosen role. Leave it out when React Hook Form controls the field. */
+  selected?: string;
   error?: string;
 }
 
 /** Two radio cards. Input props such as name and onChange go to both. */
-export function RolePicker({ error, ...props }: RolePickerProps) {
+export function RolePicker({ selected, error, ...props }: RolePickerProps) {
   return (
     <fieldset>
       <legend className="mb-1.5 text-sm font-medium text-slate-700">
@@ -34,6 +37,7 @@ export function RolePicker({ error, ...props }: RolePickerProps) {
               {...props}
               type="radio"
               value={value}
+              checked={selected ? selected === value : undefined}
               className="mt-1 size-4 shrink-0 accent-primary"
             />
             <span>
