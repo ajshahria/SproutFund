@@ -46,3 +46,7 @@ export const allCampaignsSchema = z.object({
 
 export type ListCampaignsQuery = z.infer<typeof listCampaignsSchema>;
 export type AllCampaignsQuery = z.infer<typeof allCampaignsSchema>;
+
+export const campaignStatusSchema = z.object({ status: z.enum(['approved', 'rejected', 'suspended']) });
+
+export type NewCampaignStatus = z.infer<typeof campaignStatusSchema>['status'];

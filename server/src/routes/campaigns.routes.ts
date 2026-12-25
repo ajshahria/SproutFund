@@ -1,10 +1,9 @@
 import { Router } from 'express';
 import * as controller from '../controllers/campaign.controller';
-import { notImplemented } from '../middleware/notImplemented';
 import { requireRole } from '../middleware/requireRole';
 import { validate } from '../middleware/validate';
 import { verifyToken } from '../middleware/verifyToken';
-import { createCampaignSchema, updateCampaignSchema } from '../validators/campaign.validator';
+import { campaignStatusSchema, createCampaignSchema, updateCampaignSchema } from '../validators/campaign.validator';
 
 const router = Router();
 
@@ -16,7 +15,7 @@ router.get('/mine', verifyToken, requireRole('creator'), controller.getMyCampaig
 router.get('/all', verifyToken, requireRole('admin'), controller.getAllCampaigns);
 router.get('/:id', controller.getCampaign);
 router.patch('/:id', verifyToken, requireRole('creator'), validate(updateCampaignSchema), controller.patchCampaign);
-router.patch('/:id/status', verifyToken, requireRole('admin'), notImplemented);
-router.delete('/:id', verifyToken, requireRole('creator', 'admin'), notImplemented);
+router.patch('/:id/status', verifyToken, requireRole('admin'), validate(campaignStatusSchema), controller.patchCampaignStatus);
+router.delete('/:id', verifyToken, requireRole('creator', 'admin'), controller.removeCampaign);
 
 export default router;

@@ -31,3 +31,12 @@ export const getMyCampaigns: RequestHandler = async (req, res) => {
 export const patchCampaign: ById = async (req, res) => {
   res.json({ data: await campaigns.updateCampaign(req.params.id, req.body, req.user!) });
 };
+
+export const patchCampaignStatus: ById = async (req, res) => {
+  res.json({ data: await campaigns.changeCampaignStatus(req.params.id, req.body.status) });
+};
+
+export const removeCampaign: ById = async (req, res) => {
+  await campaigns.deleteCampaign(req.params.id, req.user!);
+  res.json({ data: { _id: req.params.id } });
+};
