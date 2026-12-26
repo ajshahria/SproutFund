@@ -14,3 +14,7 @@ export const getMyWithdrawals: RequestHandler = async (req, res) => {
 export const getPendingWithdrawals: RequestHandler = async (_req, res) => {
   res.json({ data: await withdrawals.listPendingWithdrawals() });
 };
+
+export const patchWithdrawalApprove: RequestHandler<{ id: string }> = async (req, res) => {
+  res.json({ data: await withdrawals.approveWithdrawal(req.params.id) });
+};
