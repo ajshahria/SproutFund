@@ -43,7 +43,13 @@ function Confirmation({ sessionId }: { sessionId: string }) {
       </Card>
     );
   }
-  if (error instanceof ApiError && error.status >= 400 && error.status < 500) {
+  // Too many requests (429) passes with time, so it gets a Try again button below.
+  if (
+    error instanceof ApiError &&
+    error.status >= 400 &&
+    error.status < 500 &&
+    error.status !== 429
+  ) {
     return (
       <EmptyState
         title="We could not confirm this payment"
