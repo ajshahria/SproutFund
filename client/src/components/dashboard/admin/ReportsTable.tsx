@@ -55,7 +55,7 @@ export function ReportsTable() {
       ask({ ...question, done, run: () => actAndResolve(report, act, done) });
 
     return (
-      <div className="flex min-w-80 flex-wrap gap-2">
+      <div className="flex min-w-74 flex-wrap gap-2">
         <Button
           size="sm"
           variant="secondary"
@@ -170,7 +170,7 @@ export function ReportsTable() {
                 {
                   header: "Campaign",
                   cell: ({ report, campaign, creator }) => (
-                    <div className="min-w-48">
+                    <div className="min-w-32">
                       <p className="font-medium">{report.campaign_title}</p>
                       <p className="text-slate-600">
                         {campaign ? `Now ${campaign.status}` : "Deleted"}
@@ -192,20 +192,17 @@ export function ReportsTable() {
                 {
                   header: "Reason",
                   cell: ({ report }) => (
-                    <p className="min-w-56 wrap-anywhere">{report.reason}</p>
+                    <p className="min-w-36 wrap-anywhere">{report.reason}</p>
                   ),
                 },
                 {
                   header: "Date",
                   cell: ({ report }) => (
-                    <span className="whitespace-nowrap">
-                      {formatDate(report.date)}
-                    </span>
+                    <div className="space-y-1 whitespace-nowrap">
+                      <p>{formatDate(report.date)}</p>
+                      <Badge status={report.status} />
+                    </div>
                   ),
-                },
-                {
-                  header: "Status",
-                  cell: ({ report }) => <Badge status={report.status} />,
                 },
                 { header: "Actions", cell: actions },
               ]}
