@@ -4,7 +4,8 @@ import { Contribution } from '../src/models/Contribution';
 import { SignupGrant } from '../src/models/SignupGrant';
 import { User } from '../src/models/User';
 import { Withdrawal } from '../src/models/Withdrawal';
-import { addCampaign, addUser, call, useDatabase } from './helpers';
+import { createCampaign } from '../src/services/campaign.service';
+import { addCampaign, addUser, call, inDays, useDatabase } from './helpers';
 
 const deleteUser = vi.hoisted(() => vi.fn());
 
@@ -174,4 +175,42 @@ test('a user already missing from Firebase can still be removed', async () => {
   deleteUser.mockRejectedValueOnce(Object.assign(new Error('gone'), { code: 'auth/user-not-found' }));
   expect((await call('delete', `/users/${user.id}`, admin)).status).toBe(200);
   expect(await User.findById(user.id)).toBeNull();
+});
+
+const NEW_CAMPAIGN = {
+  campaign_title: 'Solar Lamps', campaign_story: 'Light for forty homes in the hills.', category: 'Technology',
+  funding_goal: 1000, minimum_contribution: 10, deadline: inDays(30), reward_info: 'A photo update',
+  campaign_image_url: 'https://example.com/solar.jpg',
+};
+
+// Each change happens after the creator's request passed the login and role checks
+test.each([
+  ['removed', (id: string) => User.deleteOne({ _id: id }), 'FORBIDDEN'],
+  ['made a supporter', (id: string) => User.updateOne({ _id: id }, { role: 'supporter' }), 'FORBIDDEN'],
+  ['suspended', (id: string) => User.updateOne({ _id: id }, { status: 'suspended' }), 'ACCOUNT_SUSPENDED'],
+])('a creator who was just %s cannot add a campaign', async (_name, change, code) => {
+  const creator = await addUser('creator');
+  await change(creator.id);
+  await expect(createCampaign(NEW_CAMPAIGN as never, creator)).rejects.toMatchObject({ status: 403, code });
+  expect(await Campaign.countDocuments()).toBe(0);
+});
+
+test.each([
+  ['role change', 'patch', '/role', { role: 'supporter' }, 409, 1],
+  ['removal', 'delete', '', undefined, 200, 0],
+] as const)('a %s while a campaign is being saved leaves no campaign without its creator', async (_name, method, path, body, status, campaigns) => {
+  const admin = await addUser('admin');
+  const creator = await addUser('creator');
+  const create = Campaign.create.bind(Campaign) as (...args: unknown[]) => Promise<unknown>;
+  let change: Promise<{ status: number }> | undefined;
+  vi.spyOn(Campaign, 'create').mockImplementationOnce((async (...args: unknown[]) => {
+    change = Promise.resolve(call(method, `/users/${creator.id}${path}`, admin, body));
+    await new Promise((resolve) => setTimeout(resolve, 300)); // time for the admin's change to land first
+    return create(...args);
+  }) as never);
+
+  expect((await call('post', '/campaigns', creator, NEW_CAMPAIGN)).status).toBe(201);
+  expect((await change!).status).toBe(status);
+  expect(await Campaign.countDocuments()).toBe(campaigns);
+  expect(await User.countDocuments({ role: 'creator' })).toBe(campaigns);
 });

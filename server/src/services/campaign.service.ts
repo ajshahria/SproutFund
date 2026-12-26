@@ -24,10 +24,24 @@ const notFound = () => new AppError(404, 'Campaign not found', 'NOT_FOUND');
 const notOwner = () => new AppError(403, 'This campaign belongs to someone else', 'FORBIDDEN');
 
 export async function createCampaign(input: CreateCampaignInput, creator: Actor) {
-  if (creator.status === 'suspended') {
-    throw new AppError(403, 'Your account is suspended, so you cannot add campaigns', 'ACCOUNT_SUSPENDED');
-  }
-  return Campaign.create({ ...input, creator_name: creator.display_name, creator_email: creator.user_email });
+  return mongoose.connection.transaction(async (session) => {
+    // Writing to the creator makes a removal or role change at the same moment conflict and retry.
+    // With a plain read, the campaign could be left without a creator to review its contributions.
+    const owner = await User.findOneAndUpdate(
+      { user_email: creator.user_email, role: 'creator' },
+      { $set: { updatedAt: new Date() } },
+      { returnDocument: 'after', session },
+    );
+    if (!owner) throw new AppError(403, 'You do not have permission to do this', 'FORBIDDEN');
+    if (owner.status === 'suspended') {
+      throw new AppError(403, 'Your account is suspended, so you cannot add campaigns', 'ACCOUNT_SUSPENDED');
+    }
+    const [campaign] = await Campaign.create(
+      [{ ...input, creator_name: owner.display_name, creator_email: owner.user_email }],
+      { session },
+    );
+    return campaign;
+  });
 }
 
 /** The public view, so only approved campaigns. */
