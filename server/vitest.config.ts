@@ -3,6 +3,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     include: ['tests/**/*.test.ts'],
+    setupFiles: ['tests/setup.ts'],
     // Fake values, so tests never use the real .env
     env: {
       MONGODB_URI: 'mongodb://127.0.0.1:1/unused',
