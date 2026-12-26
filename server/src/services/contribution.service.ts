@@ -4,7 +4,7 @@ import { Contribution } from '../models/Contribution';
 import { User } from '../models/User';
 import { AppError } from '../utils/AppError';
 import type { CreateContributionInput, MyContributionsQuery } from '../validators/contribution.validator';
-import { sendEmail } from './email.service';
+import { escapeHtml, sendEmail } from './email.service';
 import { notify } from './notification.service';
 
 interface Supporter {
@@ -77,9 +77,6 @@ export async function listSupporterContributions(supporterEmail: string, query: 
 
 export const listContributionsToReview = (creatorEmail: string) =>
   Contribution.find({ creator_email: creatorEmail, status: 'pending' }).sort({ current_date: 1, _id: 1 });
-
-const escapeHtml = (value: string) =>
-  value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
 /** Approves or rejects a pending contribution to one of the creator's campaigns, and moves its credits. */
 export async function reviewContribution(id: string, status: 'approved' | 'rejected', creatorEmail: string) {

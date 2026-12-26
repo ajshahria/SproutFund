@@ -10,7 +10,7 @@ import type {
   NewCampaignStatus,
   UpdateCampaignInput,
 } from '../validators/campaign.validator';
-import { sendEmail } from './email.service';
+import { escapeHtml, sendEmail } from './email.service';
 import { notify } from './notification.service';
 
 interface Actor {
@@ -89,9 +89,6 @@ export async function updateCampaign(id: string, input: UpdateCampaignInput, cre
 /** Tells the creator inside the app. Call emailCreator with the same text after the transaction. */
 const notifyCreator = (creatorEmail: string, message: string, session: ClientSession) =>
   notify({ message, toEmail: creatorEmail, actionRoute: '/dashboard/my-campaigns' }, session);
-
-const escapeHtml = (value: string) =>
-  value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
 const emailCreator = (creatorEmail: string, subject: string, message: string) =>
   sendEmail({ to: creatorEmail, subject, html: `<p>${escapeHtml(message)}</p>` });

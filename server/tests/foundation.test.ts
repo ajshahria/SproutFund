@@ -1,6 +1,6 @@
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
-import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest';
 import { CREDITS_PER_USD, MIN_WITHDRAWAL_CREDITS, SIGNUP_CREDITS, WITHDRAWAL_STEP } from '../src/constants/credits';
 import { PACKAGES } from '../src/constants/packages';
 import { Campaign } from '../src/models/Campaign';
@@ -11,7 +11,6 @@ import { Report } from '../src/models/Report';
 import { SignupGrant } from '../src/models/SignupGrant';
 import { User } from '../src/models/User';
 import { Withdrawal } from '../src/models/Withdrawal';
-import { sendEmail } from '../src/services/email.service';
 import { notify } from '../src/services/notification.service';
 
 let mongo: MongoMemoryReplSet;
@@ -59,13 +58,6 @@ test('notify rolls back with the transaction it belongs to', async () => {
     throw new Error('abort');
   })).rejects.toThrow('abort');
   expect(await Notification.countDocuments()).toBe(0);
-});
-
-test('sendEmail only logs for now', async () => {
-  const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-  await sendEmail({ to: 'rina@example.com', subject: 'Approved', html: '<p>Hi</p>' });
-  expect(log).toHaveBeenCalledWith(expect.stringContaining('Approved'));
-  log.mockRestore();
 });
 
 test('credit constants match the PRD', () => {
