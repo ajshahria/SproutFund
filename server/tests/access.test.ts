@@ -64,7 +64,7 @@ test('a role change applies to the next request with the same token', async () =
   expect(before.status).toBe(403);
   expect(before.body.code).toBe('FORBIDDEN');
   await User.updateOne({ _id: user._id }, { role: 'admin' });
-  expect((await list()).status).toBe(501); // past the guard, not built yet
+  expect((await list()).status).toBe(200);
 });
 
 test('a suspended user can still sign in and see their account', async () => {
