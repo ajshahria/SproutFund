@@ -1,15 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { FiArrowLeft } from "react-icons/fi";
+import { useState } from "react";
+import { FiArrowLeft, FiFlag } from "react-icons/fi";
 import { Button, buttonStyles } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Spinner } from "@/components/ui/Spinner";
+import { useAuth } from "@/hooks/useAuth";
 import { useCampaign } from "@/hooks/useCampaigns";
 import { ApiError } from "@/lib/api";
 import { FundingProgress, formatDate } from "./CampaignCard";
 import { ContributionForm } from "./ContributionForm";
+import { ReportModal } from "./ReportModal";
 
 interface CampaignDetailsProps {
   id: string;
@@ -19,7 +22,9 @@ interface CampaignDetailsProps {
 
 /** Shared by the public page and the dashboard page. */
 export function CampaignDetails({ id, basePath }: CampaignDetailsProps) {
+  const { user } = useAuth();
   const { data: campaign, error, isFetching, refetch } = useCampaign(id);
+  const [reporting, setReporting] = useState(false);
 
   // An invalid ID gets 400, and a campaign that is not public gets 404.
   if (
@@ -59,6 +64,9 @@ export function CampaignDetails({ id, basePath }: CampaignDetailsProps) {
     );
   }
 
+  const canReport =
+    (user?.role === "supporter" || user?.role === "creator") &&
+    user.user_email !== campaign.creator_email;
   const facts = [
     ["Creator", campaign.creator_name],
     ["Contact", campaign.creator_email],
@@ -124,8 +132,23 @@ export function CampaignDetails({ id, basePath }: CampaignDetailsProps) {
             </h2>
             <ContributionForm campaign={campaign} ended={campaign.ended} />
           </Card>
+          {canReport && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setReporting(true)}
+            >
+              <FiFlag aria-hidden />
+              Report campaign
+            </Button>
+          )}
         </div>
       </div>
+      <ReportModal
+        campaignId={campaign._id}
+        open={reporting}
+        onClose={() => setReporting(false)}
+      />
     </article>
   );
 }
