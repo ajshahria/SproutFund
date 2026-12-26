@@ -27,6 +27,8 @@ export async function createCheckout(packageId: PackageId, buyer: Buyer) {
     mode: 'payment',
     // Cards are paid at once, so the success page can confirm straight away
     allowed_payment_method_types: ['card'],
+    // Link would add bank and Klarna payments
+    wallet_options: { link: { display: 'never' } },
     // Everyone pays the USD price, not a converted one
     adaptive_pricing: { enabled: false },
     line_items: [{

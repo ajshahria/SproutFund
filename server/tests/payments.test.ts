@@ -27,6 +27,7 @@ test.each([
   expect(create.mock.calls[0][0]).toMatchObject({
     mode: 'payment',
     allowed_payment_method_types: ['card'],
+    wallet_options: { link: { display: 'never' } },
     adaptive_pricing: { enabled: false },
     line_items: [{ quantity: 1, price_data: { currency: 'usd', unit_amount: cents, product_data: { name: `${credits} SproutFund credits` } } }],
     metadata: { user_id: supporter.id, package_id: packageId },
