@@ -1,13 +1,15 @@
 import { Suspense } from "react";
-import { Spinner } from "@/components/ui/Spinner";
+import { CampaignDetails } from "@/components/campaigns/CampaignDetails";
+import { FullPageSpinner } from "@/guards/FullPageSpinner";
 
-export default function CampaignDetailsPage({ params }: PageProps<"/campaigns/[id]">) {
+export default function CampaignDetailsPage({
+  params,
+}: PageProps<"/campaigns/[id]">) {
   return (
-    <section className="p-8">
-      <h1 className="text-2xl font-bold">Campaign Details</h1>
-      <Suspense fallback={<Spinner />}>
+    <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+      <Suspense fallback={<FullPageSpinner />}>
         {params.then(({ id }) => (
-          <p>Campaign {id}</p>
+          <CampaignDetails id={id} basePath="/campaigns" />
         ))}
       </Suspense>
     </section>
