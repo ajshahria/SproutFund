@@ -1,10 +1,10 @@
 import { Router } from 'express';
-import { notImplemented } from '../middleware/notImplemented';
+import * as controller from '../controllers/stats.controller';
 import { verifyToken } from '../middleware/verifyToken';
 
 const router = Router();
 
-router.get('/public', notImplemented);
-router.get('/dashboard', verifyToken, notImplemented);
+router.get('/public', controller.getPublicStats);
+router.get('/dashboard', verifyToken, controller.getDashboardStats);
 
 export default router;
