@@ -1,3 +1,5 @@
+import { readdirSync } from 'node:fs';
+import type { Router } from 'express';
 import jwt from 'jsonwebtoken';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
@@ -76,7 +78,8 @@ test('a suspended user can still sign in and see their account', async () => {
 
 // Method, path, roles allowed by the PRD
 const id = '64b000000000000000000001';
-test.each([
+const PRIVATE_ROUTES = [
+  ['get', '/users/me', ['supporter', 'creator', 'admin']],
   ['get', '/users', ['admin']],
   ['patch', `/users/${id}/role`, ['admin']],
   ['patch', `/users/${id}/status`, ['admin']],
@@ -105,7 +108,9 @@ test.each([
   ['get', '/reports', ['admin']],
   ['patch', `/reports/${id}`, ['admin']],
   ['get', '/stats/dashboard', ['supporter', 'creator', 'admin']],
-] as const)('%s %s only lets in %j', async (method, path, allowed) => {
+] as const;
+
+test.each(PRIVATE_ROUTES)('%s %s only lets in %j', async (method, path, allowed) => {
   expect((await request(app)[method](`/api/v1${path}`)).status).toBe(401);
   for (const role of ['supporter', 'creator', 'admin'] as const) {
     const user = await addUser(role);
@@ -115,4 +120,21 @@ test.each([
     else expect(res.status).toBe(403);
     expect(res.status).not.toBe(401);
   }
+});
+
+test('every route is either in the private list above or meant to be public', async () => {
+  const publicRoutes = [
+    'post /auth/session', 'get /campaigns', 'get /campaigns/top', 'get /campaigns/:id', 'get /health', 'get /stats/public',
+  ];
+  const routes: string[] = [];
+  // Each file is named after the path it is mounted on
+  for (const file of readdirSync('src/routes')) {
+    const name = file.replace('.routes.ts', '');
+    const { default: router } = (await import(`../src/routes/${name}.routes.ts`)) as { default: Router };
+    for (const { route } of router.stack) {
+      for (const { method } of route?.stack.slice(0, 1) ?? []) routes.push(`${method} /${name}${route!.path}`.replace(/\/$/, ''));
+    }
+  }
+  const privateRoutes = PRIVATE_ROUTES.map(([method, path]) => `${method} ${path.replace(id, ':id')}`);
+  expect(routes.sort()).toEqual([...publicRoutes, ...privateRoutes].sort());
 });
