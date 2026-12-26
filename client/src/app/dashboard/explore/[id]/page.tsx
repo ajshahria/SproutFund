@@ -1,15 +1,20 @@
 import { Suspense } from "react";
-import { Spinner } from "@/components/ui/Spinner";
+import { CampaignDetails } from "@/components/campaigns/CampaignDetails";
+import { FullPageSpinner } from "@/guards/FullPageSpinner";
+import { RoleGuard } from "@/guards/RoleGuard";
 
-export default function DashboardCampaignDetailsPage({ params }: PageProps<"/dashboard/explore/[id]">) {
+export default function DashboardCampaignDetailsPage({
+  params,
+}: PageProps<"/dashboard/explore/[id]">) {
   return (
-    <section className="p-8">
-      <h1 className="text-2xl font-bold">Campaign Details</h1>
-      <Suspense fallback={<Spinner />}>
-        {params.then(({ id }) => (
-          <p>Campaign {id}</p>
-        ))}
-      </Suspense>
-    </section>
+    <RoleGuard roles={["supporter"]}>
+      <section className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+        <Suspense fallback={<FullPageSpinner />}>
+          {params.then(({ id }) => (
+            <CampaignDetails id={id} basePath="/dashboard/explore" />
+          ))}
+        </Suspense>
+      </section>
+    </RoleGuard>
   );
 }
