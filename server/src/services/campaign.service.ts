@@ -157,10 +157,21 @@ export async function deleteCampaignInSession(id: string, actor: DeleteActor, se
   }
 
   if (isAdmin) {
-    // The platform covers whatever the creator already withdrew
+    // The platform covers whatever the creator already withdrew, so credits from other campaigns stay
+    const [others] = await Contribution.aggregate<{ total: number }>([
+      { $match: { creator_email: campaign.creator_email, status: 'approved', campaign_id: { $ne: campaign._id } } },
+      { $group: { _id: null, total: { $sum: '$contribution_amount' } } },
+    ]).session(session);
+    const left = {
+      $max: [
+        '$reserved_credits',
+        { $subtract: ['$raised_credits', approvedTotal] },
+        { $min: ['$raised_credits', others?.total ?? 0] },
+      ],
+    };
     await User.updateOne(
       { user_email: campaign.creator_email },
-      [{ $set: { raised_credits: { $max: ['$reserved_credits', { $subtract: ['$raised_credits', approvedTotal] }] } } }],
+      [{ $set: { raised_credits: left } }],
       { session, updatePipeline: true },
     );
   } else {
