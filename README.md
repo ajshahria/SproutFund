@@ -2,12 +2,12 @@
 
 A crowdfunding platform where supporters fund campaigns with credits, creators withdraw what they raise, and an admin approves both.
 
-> **Status:** in development. The features and setup below describe the planned first release.
+> **Status:** live. Payments use Stripe test mode, so no real money moves.
 
 - **Live site:** https://sproutfund-client.vercel.app
 - **Repository:** https://github.com/ajshahria/SproutFund
-- **Admin email:** _TODO_
-- **Admin password:** _TODO (use a password that is used nowhere else)_
+- **Admin email:** `admin@sproutfund.com`
+- **Admin password:** `sproutfundadmin`
 
 ## Features
 
@@ -52,13 +52,12 @@ The client and server are separate apps in one repository. Only the server chang
 
 ## Folder structure
 
-The planned layout of the `client/` and `server/` folders.
+The main files in the `client/` and `server/` folders.
 
 ### Client
 
 ```text
 client/
-├── public/images/
 ├── src/
 │   ├── app/
 │   │   ├── layout.tsx              # fonts, providers
@@ -95,7 +94,7 @@ client/
 │   │   ├── layout/      # Navbar, Footer, Sidebar, TopBar, NotificationBell
 │   │   ├── home/        # Hero, TopFunded, Testimonials, HowItWorks...
 │   │   ├── campaigns/   # CampaignCard, CampaignFilters, ContributionForm, ReportModal
-│   │   └── dashboard/   # StatCard, ReviewTable, WithdrawalForm
+│   │   └── dashboard/   # StatCard, ReviewTable, Withdrawals
 │   ├── guards/          # PrivateRoute.tsx, RoleGuard.tsx
 │   ├── providers/       # AuthProvider.tsx, QueryProvider.tsx
 │   ├── hooks/           # useAuth, useCampaigns, useNotifications
