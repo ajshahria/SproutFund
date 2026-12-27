@@ -162,3 +162,53 @@ test('deletion can join a larger transaction', async () => {
   expect(await Campaign.countDocuments()).toBe(1);
   expect((await user('ana'))!.credits).toBe(10);
 });
+
+/** The creator raised these credits, then withdrew some. */
+async function twoCampaigns(raisedByA: number, raisedByB: number, withdrawn: number) {
+  const admin = await addUser('admin');
+  const creator = await addUser('creator', 'creator', { raised_credits: raisedByA + raisedByB - withdrawn });
+  await addUser('supporter', 'ana');
+  await addUser('supporter', 'ben');
+  const a = await addCampaign({ amount_raised: raisedByA });
+  const b = await addCampaign({ amount_raised: raisedByB });
+  await contribute(a, 'ana', raisedByA, 'approved');
+  if (raisedByB) await contribute(b, 'ben', raisedByB, 'approved');
+  return { admin, creator, a, b };
+}
+
+test.each([
+  [200, 200, 0, 200],
+  [200, 200, 100, 200],
+  [200, 200, 200, 200],
+  [200, 0, 200, 0],
+])('an admin deleting A (raised %i, B raised %i, %i withdrawn) leaves %i raised credits', async (raisedByA, raisedByB, withdrawn, left) => {
+  const { admin, a } = await twoCampaigns(raisedByA, raisedByB, withdrawn);
+  expect((await call('delete', `/campaigns/${a.id}`, admin)).status).toBe(200);
+  expect((await user('creator'))!.raised_credits).toBe(left);
+  expect((await user('ana'))!.credits).toBe(raisedByA);
+  expect((await user('ben'))!.credits).toBe(0);
+});
+
+test('credits from another campaign can still be withdrawn after an admin deletes a paid-out one', async () => {
+  const { admin, creator, a } = await twoCampaigns(200, 200, 200);
+  await call('delete', `/campaigns/${a.id}`, admin);
+  const res = await call('post', '/withdrawals', creator, {
+    withdrawal_credit: 200, payment_system: 'Bkash', account_number: '01700000000',
+  });
+  expect(res.status).toBe(201);
+});
+
+test('an approval at the same moment as an admin deletion is still counted', async () => {
+  const { admin, creator, b } = await twoCampaigns(200, 200, 200);
+  for (let round = 1; round <= 5; round++) {
+    const paidOut = await addCampaign({ amount_raised: 200 });
+    await contribute(paidOut, 'ana', 200, 'approved');
+    const pending = await contribute(b, 'ben', 100, 'pending');
+    const results = await Promise.all([
+      call('patch', `/contributions/${pending.id}/approve`, creator),
+      call('delete', `/campaigns/${paidOut.id}`, admin),
+    ]);
+    expect(results.map((r) => r.status)).toEqual([200, 200]);
+    expect((await user('creator'))!.raised_credits).toBe(200 + 100 * round);
+  }
+});
