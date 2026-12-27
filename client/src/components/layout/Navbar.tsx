@@ -38,7 +38,7 @@ function NavItems() {
             {user.credits.toLocaleString("en-US")} credits
           </span>
           {/* As wide as the pop-up, so it opens right under the profile. */}
-          <div className="max-lg:w-72">
+          <div className="max-w-full max-lg:w-80">
             <ProfileMenu user={user}>
               <span className="max-w-36 truncate font-medium">
                 {user.display_name}
