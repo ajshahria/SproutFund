@@ -165,10 +165,13 @@ JWT_SECRET=
 CLIENT_URL=
 FIREBASE_SERVICE_ACCOUNT_BASE64=
 STRIPE_SECRET_KEY=
+STRIPE_WEBHOOK_SECRET=
 EMAIL_USER=
 EMAIL_APP_PASSWORD=
 ADMIN_EMAIL=
 ADMIN_PASSWORD=
 ```
+
+`STRIPE_WEBHOOK_SECRET` lets Stripe tell the server about payments, so buyers get their credits even if they close the tab. In Stripe, add a webhook endpoint for `<server URL>/api/v1/payments/webhook` with the event `checkout.session.completed`, then copy its signing secret. Without it the server still runs, but credits are only added when the buyer returns to the site.
 
 Never commit these files. Values starting with `NEXT_PUBLIC_` are visible in the browser, so keep secrets on the server.

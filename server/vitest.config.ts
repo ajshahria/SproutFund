@@ -11,6 +11,7 @@ export default defineConfig({
       CLIENT_URL: 'http://localhost:3000',
       FIREBASE_SERVICE_ACCOUNT_BASE64: 'e30=',
       STRIPE_SECRET_KEY: 'sk_test_unused',
+      STRIPE_WEBHOOK_SECRET: 'whsec_test',
       EMAIL_USER: 'test@example.com',
       EMAIL_APP_PASSWORD: 'unused',
       ADMIN_EMAIL: 'admin@example.com',
