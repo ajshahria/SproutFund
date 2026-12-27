@@ -22,10 +22,12 @@ const campaignSchema = new Schema({
     enum: ['pending', 'approved', 'rejected', 'suspended'],
     default: 'pending',
   },
+  request_id: { type: String, select: false }, // from the website, so a repeated request is saved once
 }, { timestamps: true });
 
 campaignSchema.index({ status: 1, deadline: 1 });
 campaignSchema.index({ status: 1, amount_raised: -1 });
 campaignSchema.index({ creator_email: 1, deadline: -1 });
+campaignSchema.index({ creator_email: 1, request_id: 1 }, { unique: true, partialFilterExpression: { request_id: { $type: 'string' } } });
 
 export const Campaign = model('Campaign', campaignSchema);

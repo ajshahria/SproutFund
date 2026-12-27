@@ -14,7 +14,7 @@ interface Creator {
 }
 
 export async function requestWithdrawal(input: CreateWithdrawalInput, creator: Creator) {
-  const { withdrawal_credit, payment_system, account_number } = input;
+  const { withdrawal_credit, payment_system, account_number, request_id } = input;
 
   return mongoose.connection.transaction(async (session) => {
     // Writing to the creator makes a suspension or role change at the same moment conflict and retry
@@ -27,6 +27,10 @@ export async function requestWithdrawal(input: CreateWithdrawalInput, creator: C
     if (account.status === 'suspended') {
       throw new AppError(403, 'Your account is suspended, so you cannot withdraw', 'ACCOUNT_SUSPENDED');
     }
+
+    // The write above makes repeats wait for each other, so the first one is already saved here
+    const repeat = request_id && (await Withdrawal.findOne({ creator_email: creator.user_email, request_id }).session(session));
+    if (repeat) return repeat;
 
     // Available credits must reach the 200 threshold and cover this request
     const { matchedCount } = await User.updateOne(
@@ -57,6 +61,7 @@ export async function requestWithdrawal(input: CreateWithdrawalInput, creator: C
         withdrawal_amount: withdrawal_credit / CREDITS_PER_USD,
         payment_system,
         account_number,
+        request_id,
       }],
       { session },
     );

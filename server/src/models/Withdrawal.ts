@@ -13,9 +13,11 @@ const withdrawalSchema = new Schema({
   account_number: { type: String, required: true },
   withdraw_date: { type: Date, default: Date.now },
   status: { type: String, enum: ['pending', 'approved'], default: 'pending' },
+  request_id: { type: String, select: false }, // from the website, so a repeated request is saved once
 });
 
 withdrawalSchema.index({ creator_email: 1, withdraw_date: -1 });
 withdrawalSchema.index({ status: 1 });
+withdrawalSchema.index({ creator_email: 1, request_id: 1 }, { unique: true, partialFilterExpression: { request_id: { $type: 'string' } } });
 
 export const Withdrawal = model('Withdrawal', withdrawalSchema);

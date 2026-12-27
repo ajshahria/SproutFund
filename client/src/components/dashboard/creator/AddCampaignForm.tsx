@@ -2,6 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
+import { useRef } from "react";
 import { useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import { z } from "zod";
@@ -52,6 +53,8 @@ export function AddCampaignForm() {
   const { user } = useAuth();
   const router = useRouter();
   const addCampaign = useAddCampaign();
+  // Kept for a second try, so the same image does not get a new link.
+  const uploaded = useRef<{ file: File; url: string } | null>(null);
   const {
     register,
     handleSubmit,
@@ -60,18 +63,20 @@ export function AddCampaignForm() {
   } = useForm<CampaignValues>({ resolver: zodResolver(campaignSchema) });
 
   async function submit({ image, deadline, ...campaign }: CampaignValues) {
-    let campaign_image_url: string;
-    try {
-      campaign_image_url = await uploadImage(image[0]);
-    } catch (error) {
-      setError("image", { message: (error as Error).message });
-      return;
+    const file = image[0];
+    if (uploaded.current?.file !== file) {
+      try {
+        uploaded.current = { file, url: await uploadImage(file) };
+      } catch (error) {
+        setError("image", { message: (error as Error).message });
+        return;
+      }
     }
     try {
       await addCampaign.mutateAsync({
         ...campaign,
         deadline: endOfDay(deadline).toISOString(),
-        campaign_image_url,
+        campaign_image_url: uploaded.current.url,
       });
       toast.success("Campaign added. An admin will review it soon.");
       router.push("/dashboard/my-campaigns");

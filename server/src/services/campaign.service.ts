@@ -24,6 +24,7 @@ const notFound = () => new AppError(404, 'Campaign not found', 'NOT_FOUND');
 const notOwner = () => new AppError(403, 'This campaign belongs to someone else', 'FORBIDDEN');
 
 export async function createCampaign(input: CreateCampaignInput, creator: Actor) {
+  const { request_id } = input;
   return mongoose.connection.transaction(async (session) => {
     // Writing to the creator makes a removal or role change at the same moment conflict and retry.
     // With a plain read, the campaign could be left without a creator to review its contributions.
@@ -36,6 +37,11 @@ export async function createCampaign(input: CreateCampaignInput, creator: Actor)
     if (owner.status === 'suspended') {
       throw new AppError(403, 'Your account is suspended, so you cannot add campaigns', 'ACCOUNT_SUSPENDED');
     }
+
+    // The write above makes repeats wait for each other, so the first one is already saved here
+    const repeat = request_id && (await Campaign.findOne({ creator_email: owner.user_email, request_id }).session(session));
+    if (repeat) return repeat;
+
     const [campaign] = await Campaign.create(
       [{ ...input, creator_name: owner.display_name, creator_email: owner.user_email }],
       { session },
@@ -77,7 +83,7 @@ export async function searchCampaigns(query: ListCampaignsQuery) {
   const [result] = await Campaign.aggregate([
     { $match: { $and: filters } },
     { $sort: SORTS[sort] },
-    { $unset: 'withdrawn_credits' },
+    { $unset: ['withdrawn_credits', 'request_id'] },
     { $facet: { items: [{ $skip: (page - 1) * limit }, { $limit: limit }], count: [{ $count: 'total' }] } },
   ]);
   const total: number = result.count[0]?.total ?? 0;

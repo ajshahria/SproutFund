@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-query";
 import { CATEGORIES } from "@/constants/categories";
 import { useAuth } from "@/hooks/useAuth";
+import { useRequestId } from "@/hooks/useRequestId";
 import { api, ApiError } from "@/lib/api";
 import type { Campaign, Contribution, Report } from "@/types";
 
@@ -72,12 +73,12 @@ export function useCampaign(id: string) {
 export function useContribute(campaignId: string) {
   const queryClient = useQueryClient();
   const { refreshUser } = useAuth();
+  const sendOnce = useRequestId();
   return useMutation({
     mutationFn: (contribution_amount: number) =>
-      api.post<Contribution>("/contributions", {
-        campaign_id: campaignId,
-        contribution_amount,
-      }),
+      sendOnce({ campaign_id: campaignId, contribution_amount }, (body) =>
+        api.post<Contribution>("/contributions", body),
+      ),
     // Also after a failure: the credits or the campaign may have changed elsewhere.
     onSettled: () =>
       Promise.all([refreshUser(), queryClient.invalidateQueries()]),

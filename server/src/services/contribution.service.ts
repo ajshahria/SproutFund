@@ -13,7 +13,7 @@ interface Supporter {
 }
 
 export async function createContribution(input: CreateContributionInput, supporter: Supporter) {
-  const { campaign_id, contribution_amount } = input;
+  const { campaign_id, contribution_amount, request_id } = input;
 
   return mongoose.connection.transaction(async (session) => {
     // Writing to the supporter makes a suspension or role change at the same moment conflict and retry
@@ -26,6 +26,10 @@ export async function createContribution(input: CreateContributionInput, support
     if (account.status === 'suspended') {
       throw new AppError(403, 'Your account is suspended, so you cannot contribute', 'ACCOUNT_SUSPENDED');
     }
+
+    // The write above makes repeats wait for each other, so the first one is already saved here
+    const repeat = request_id && (await Contribution.findOne({ supporter_email: supporter.user_email, request_id }).session(session));
+    if (repeat) return repeat;
 
     // Writing to the campaign makes a deletion or suspension at the same moment conflict and retry.
     // With a plain read, a deletion could miss this contribution and never refund it.
@@ -59,6 +63,7 @@ export async function createContribution(input: CreateContributionInput, support
         supporter_name: supporter.display_name,
         creator_name: campaign.creator_name,
         creator_email: campaign.creator_email,
+        request_id,
       }],
       { session },
     );

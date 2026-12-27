@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, type FormEvent } from "react";
+import { useRequestId } from "@/hooks/useRequestId";
 import { api } from "@/lib/api";
 import type {
   Campaign,
@@ -56,10 +57,12 @@ export type NewCampaign = Pick<
   | "campaign_image_url"
 >;
 
-export const useAddCampaign = () =>
-  useCreatorMutation((campaign: NewCampaign) =>
-    api.post<Campaign>("/campaigns", campaign),
+export function useAddCampaign() {
+  const sendOnce = useRequestId();
+  return useCreatorMutation((campaign: NewCampaign) =>
+    sendOnce(campaign, (body) => api.post<Campaign>("/campaigns", body)),
   );
+}
 
 export type CampaignText = Pick<
   Campaign,
@@ -79,10 +82,12 @@ export type NewWithdrawal = Pick<
   "withdrawal_credit" | "payment_system" | "account_number"
 >;
 
-export const useRequestWithdrawal = () =>
-  useCreatorMutation((withdrawal: NewWithdrawal) =>
-    api.post<Withdrawal>("/withdrawals", withdrawal),
+export function useRequestWithdrawal() {
+  const sendOnce = useRequestId();
+  return useCreatorMutation((withdrawal: NewWithdrawal) =>
+    sendOnce(withdrawal, (body) => api.post<Withdrawal>("/withdrawals", body)),
   );
+}
 
 /**
  * Ignores a second submit while the first one runs. A loading button is

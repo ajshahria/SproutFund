@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { requestId } from './requestId';
 
 const category = z.enum(['Technology', 'Art', 'Community', 'Health', 'Education', 'Environment']);
 const title = z.string().trim().min(1).max(120);
@@ -14,6 +15,7 @@ export const createCampaignSchema = z
     deadline: z.iso.datetime({ offset: true }).or(z.iso.date()).pipe(z.coerce.date()),
     reward_info: text,
     campaign_image_url: z.url({ protocol: /^https?$/ }),
+    request_id: requestId,
   })
   .refine((c) => c.deadline > new Date(), { path: ['deadline'], message: 'Must be in the future' })
   .refine((c) => c.minimum_contribution <= c.funding_goal, {
