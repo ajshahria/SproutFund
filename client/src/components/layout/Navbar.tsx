@@ -5,35 +5,11 @@ import { useState } from "react";
 import { FiMenu, FiX } from "react-icons/fi";
 import { Button, buttonStyles } from "@/components/ui/Button";
 import { useAuth } from "@/hooks/useAuth";
-import type { User } from "@/types";
 import { Logo, REPO_URL } from "./Footer";
+import { ProfileMenu } from "./ProfileMenu";
 
 const linkClass =
   "rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-primary";
-
-function Profile({ user }: { user: User }) {
-  return (
-    <span className="flex items-center gap-2 px-3 py-2 text-sm font-medium">
-      {user.photo_url ? (
-        // Users can paste a photo from any host, which next/image does not allow.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={user.photo_url}
-          alt=""
-          className="size-8 shrink-0 rounded-full object-cover"
-        />
-      ) : (
-        <span
-          aria-hidden
-          className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary-light text-primary-dark"
-        >
-          {user.display_name.charAt(0).toUpperCase()}
-        </span>
-      )}
-      <span className="max-w-36 truncate">{user.display_name}</span>
-    </span>
-  );
-}
 
 function NavItems() {
   const { user, loading, logout } = useAuth();
@@ -61,7 +37,14 @@ function NavItems() {
           <span className="px-3 py-2 text-sm font-semibold text-primary-dark">
             {user.credits.toLocaleString("en-US")} credits
           </span>
-          <Profile user={user} />
+          {/* As wide as the pop-up, so it opens right under the profile. */}
+          <div className="max-lg:w-72">
+            <ProfileMenu user={user}>
+              <span className="max-w-36 truncate font-medium">
+                {user.display_name}
+              </span>
+            </ProfileMenu>
+          </div>
           <Button
             variant="ghost"
             size="sm"

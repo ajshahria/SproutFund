@@ -2,7 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { FiBell } from "react-icons/fi";
 import { QueryResult } from "@/components/dashboard/creator/QueryResult";
 import { useAuth } from "@/hooks/useAuth";
@@ -10,6 +10,7 @@ import {
   useMarkNotificationsRead,
   useNotifications,
 } from "@/hooks/useNotifications";
+import { usePopup } from "@/hooks/usePopup";
 import type { Notification } from "@/types";
 
 const formatTime = (time: string) =>
@@ -69,30 +70,10 @@ export function NotificationBell() {
   const queryClient = useQueryClient();
   const query = useNotifications();
   const markRead = useMarkNotificationsRead();
-  const [open, setOpen] = useState(false);
+  const { open, setOpen, container, trigger } = usePopup();
   // Unread when the pop-up opened, so they stay highlighted once marked read.
   const [newIds, setNewIds] = useState<string[]>([]);
-  const container = useRef<HTMLDivElement>(null);
-  const bell = useRef<HTMLButtonElement>(null);
   const unread = query.data?.filter(({ is_read }) => !is_read).length ?? 0;
-
-  useEffect(() => {
-    if (!open) return;
-    function onPointerDown(event: PointerEvent) {
-      if (!container.current?.contains(event.target as Node)) setOpen(false);
-    }
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
-      setOpen(false);
-      bell.current?.focus();
-    }
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open]);
 
   async function show() {
     setNewIds([]);
@@ -116,7 +97,7 @@ export function NotificationBell() {
   return (
     <div ref={container} className="relative">
       <button
-        ref={bell}
+        ref={trigger}
         type="button"
         aria-label={
           unread > 0 ? `Notifications, ${unread} unread` : "Notifications"
