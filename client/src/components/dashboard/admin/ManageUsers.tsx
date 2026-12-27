@@ -40,7 +40,7 @@ function Person({ user }: { user: User }) {
           {user.display_name.charAt(0).toUpperCase()}
         </span>
       )}
-      <div>
+      <div className="min-w-0">
         <p className="font-medium">{user.display_name}</p>
         <p className="text-slate-600">{user.user_email}</p>
       </div>
