@@ -4,7 +4,7 @@ A crowdfunding platform where supporters fund campaigns with credits, creators w
 
 > **Status:** in development. The features and setup below describe the planned first release.
 
-- **Live site:** _TODO_
+- **Live site:** https://sproutfund-client.vercel.app
 - **Repository:** https://github.com/ajshahria/SproutFund
 - **Admin email:** _TODO_
 - **Admin password:** _TODO (use a password that is used nowhere else)_
