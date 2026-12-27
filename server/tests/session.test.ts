@@ -35,7 +35,9 @@ afterAll(async () => {
   await mongo.stop();
 });
 
-const rina = { uid: 'uid-rina', email: 'Rina@Example.com', name: 'Rina Das', picture: 'https://example.com/r.jpg' };
+const rina = {
+  uid: 'uid-rina', email: 'Rina@Example.com', email_verified: true, name: 'Rina Das', picture: 'https://example.com/r.jpg',
+};
 const post = (body: object) => request(app).post('/api/v1/auth/session').send(body);
 const login = (claims: object, extra: object = {}) => post({ idToken: JSON.stringify(claims), ...extra });
 
@@ -88,6 +90,31 @@ test('an email that belongs to another account returns 409', async () => {
   const res = await login({ ...rina, uid: 'someone-else' }, { role: 'supporter' });
   expect(res.status).toBe(409);
   expect(res.body.code).toBe('EMAIL_IN_USE');
+});
+
+test.each([['without a role', {}], ['with a role', { role: 'supporter' }]])(
+  'a new user %s must verify their email first',
+  async (_name, extra) => {
+    const res = await login({ ...rina, email_verified: false }, extra);
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('EMAIL_NOT_VERIFIED');
+    expect(await User.countDocuments()).toBe(0);
+    expect(await SignupGrant.countDocuments()).toBe(0);
+  },
+);
+
+test('verifying the email afterwards creates the account with its credits', async () => {
+  await login({ ...rina, email_verified: false }, { role: 'supporter' });
+  const res = await login(rina, { role: 'supporter' });
+  expect(res.status).toBe(200);
+  expect(res.body.data.user).toMatchObject({ role: 'supporter', credits: 50 });
+});
+
+test('someone who already has an account can log in with an unverified email', async () => {
+  await login(rina, { role: 'supporter' });
+  const res = await login({ ...rina, email_verified: false });
+  expect(res.status).toBe(200);
+  expect(res.body.data.token).toBeTruthy();
 });
 
 test('name and photo from the form win over the Firebase profile', async () => {

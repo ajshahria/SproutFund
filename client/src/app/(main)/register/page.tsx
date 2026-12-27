@@ -2,23 +2,41 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { FirebaseError } from "firebase/app";
-import { createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
+import {
+  createUserWithEmailAndPassword,
+  sendEmailVerification,
+  signOut,
+  updateProfile,
+  type User as FirebaseUser,
+} from "firebase/auth";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { GuestRoute } from "@/guards/GuestRoute";
 import { useAuth } from "@/hooks/useAuth";
-import { authErrorMessage, firebaseAuth, startSession } from "@/lib/firebase";
+import {
+  authErrorMessage,
+  firebaseAuth,
+  startSession,
+  type SignupRole,
+} from "@/lib/firebase";
 import { uploadImage } from "@/lib/imgbb";
 import { registerSchema, type RegisterValues } from "@/lib/validators";
 import { RolePicker } from "../login/RolePicker";
+import { VerifyEmail } from "../login/VerifyEmail";
 
 function RegisterForm() {
   const router = useRouter();
   const { refreshUser } = useAuth();
+  // Signed up with Firebase, but still has to open the link in the email.
+  const [newcomer, setNewcomer] = useState<{
+    firebaseUser: FirebaseUser;
+    role: SignupRole;
+  } | null>(null);
   const {
     register,
     handleSubmit,
@@ -50,9 +68,8 @@ function RegisterForm() {
       );
       // Saved in Firebase too, so logging in can finish an interrupted sign-up.
       await updateProfile(user, { displayName: values.name, photoURL });
-      await startSession(user, values.role);
-      await refreshUser();
-      router.replace("/dashboard");
+      await sendEmailVerification(user);
+      setNewcomer({ firebaseUser: user, role: values.role });
     } catch (error) {
       const code = error instanceof FirebaseError ? error.code : "";
       const field = code.includes("email")
@@ -62,6 +79,24 @@ function RegisterForm() {
           : "root";
       setError(field, { message: authErrorMessage(error) });
     }
+  }
+
+  if (newcomer) {
+    const { firebaseUser, role } = newcomer;
+    return (
+      <VerifyEmail
+        firebaseUser={firebaseUser}
+        onVerified={async () => {
+          await startSession(firebaseUser, role);
+          await refreshUser();
+          router.replace("/dashboard");
+        }}
+        onCancel={async () => {
+          setNewcomer(null);
+          await signOut(firebaseAuth());
+        }}
+      />
+    );
   }
 
   return (

@@ -18,6 +18,7 @@ import { Card } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { GuestRoute } from "@/guards/GuestRoute";
 import { useAuth } from "@/hooks/useAuth";
+import { ApiError } from "@/lib/api";
 import {
   authErrorMessage,
   firebaseAuth,
@@ -26,12 +27,15 @@ import {
 } from "@/lib/firebase";
 import { loginSchema, type LoginValues } from "@/lib/validators";
 import { RolePicker } from "./RolePicker";
+import { VerifyEmail } from "./VerifyEmail";
 
 function LoginForm() {
   const router = useRouter();
   const { refreshUser } = useAuth();
   // Signed in with Firebase, but new to SproutFund.
   const [newcomer, setNewcomer] = useState<FirebaseUser | null>(null);
+  // Signed up with an email address, but has not opened the link yet.
+  const [unverified, setUnverified] = useState<FirebaseUser | null>(null);
   const [role, setRole] = useState<SignupRole>("supporter");
   const [pending, setPending] = useState<"email" | "google" | "role" | null>(
     null,
@@ -46,6 +50,16 @@ function LoginForm() {
     defaultValues: { email: "", password: "" },
   });
 
+  async function enter(firebaseUser: FirebaseUser, chosenRole?: SignupRole) {
+    if (await startSession(firebaseUser, chosenRole)) {
+      await refreshUser();
+      router.replace("/dashboard");
+    } else {
+      setUnverified(null);
+      setNewcomer(firebaseUser);
+    }
+  }
+
   async function run(
     step: "email" | "google" | "role",
     signIn: () => Promise<FirebaseUser>,
@@ -54,15 +68,13 @@ function LoginForm() {
     setPending(step);
     setError("");
     try {
-      const firebaseUser = await signIn();
-      if (await startSession(firebaseUser, chosenRole)) {
-        await refreshUser();
-        router.replace("/dashboard");
-      } else {
-        setNewcomer(firebaseUser);
-      }
+      await enter(await signIn(), chosenRole);
     } catch (error) {
-      setError(authErrorMessage(error));
+      if (error instanceof ApiError && error.code === "EMAIL_NOT_VERIFIED") {
+        setUnverified(firebaseAuth().currentUser);
+      } else {
+        setError(authErrorMessage(error));
+      }
     } finally {
       setPending(null);
     }
@@ -88,6 +100,7 @@ function LoginForm() {
 
   async function cancelSignup() {
     setNewcomer(null);
+    setUnverified(null);
     setError("");
     await signOut(firebaseAuth());
   }
@@ -97,6 +110,16 @@ function LoginForm() {
       {error}
     </p>
   );
+
+  if (unverified) {
+    return (
+      <VerifyEmail
+        firebaseUser={unverified}
+        onVerified={() => enter(unverified)}
+        onCancel={cancelSignup}
+      />
+    );
+  }
 
   if (newcomer) {
     return (

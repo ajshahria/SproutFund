@@ -18,7 +18,7 @@ useDatabase();
 beforeEach(() => deleteUser.mockReset().mockResolvedValue(undefined));
 
 const signUp = (email: string, uid: string) =>
-  call('post', '/auth/session', null, { idToken: JSON.stringify({ uid, email, name: 'Rina Das' }), role: 'supporter' });
+  call('post', '/auth/session', null, { idToken: JSON.stringify({ uid, email, email_verified: true, name: 'Rina Das' }), role: 'supporter' });
 
 const addContribution = (campaign: { id: string }, status: string, contribution_amount: number, supporter = 'supporter') =>
   Contribution.create({
