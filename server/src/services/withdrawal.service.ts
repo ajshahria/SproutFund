@@ -4,6 +4,7 @@ import { User } from '../models/User';
 import { Withdrawal } from '../models/Withdrawal';
 import { AppError } from '../utils/AppError';
 import type { CreateWithdrawalInput, MyWithdrawalsQuery } from '../validators/withdrawal.validator';
+import { assignPayouts } from './campaign.service';
 import { sendEmail } from './email.service';
 import { notify } from './notification.service';
 
@@ -90,6 +91,7 @@ export async function approveWithdrawal(id: string) {
     if (matchedCount === 0) {
       throw new AppError(409, 'The creator no longer has these credits', 'INSUFFICIENT_CREDITS');
     }
+    await assignPayouts(creator_email, session);
 
     const message = `Your withdrawal of ${withdrawal_credit} credits ($${withdrawal_amount}) was approved.`;
     await notify({ message, toEmail: creator_email, actionRoute: '/dashboard/payment-history' }, session);

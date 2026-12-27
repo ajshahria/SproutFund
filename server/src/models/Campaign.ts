@@ -16,6 +16,7 @@ const campaignSchema = new Schema({
   creator_name: { type: String, required: true },
   creator_email: { type: String, required: true, lowercase: true },
   amount_raised: { type: Number, default: 0, min: 0 },
+  withdrawn_credits: { type: Number, default: 0, min: 0, select: false }, // part of amount_raised already paid out
   status: {
     type: String,
     enum: ['pending', 'approved', 'rejected', 'suspended'],

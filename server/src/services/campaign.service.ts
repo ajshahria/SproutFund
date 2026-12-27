@@ -77,6 +77,7 @@ export async function searchCampaigns(query: ListCampaignsQuery) {
   const [result] = await Campaign.aggregate([
     { $match: { $and: filters } },
     { $sort: SORTS[sort] },
+    { $unset: 'withdrawn_credits' },
     { $facet: { items: [{ $skip: (page - 1) * limit }, { $limit: limit }], count: [{ $count: 'total' }] } },
   ]);
   const total: number = result.count[0]?.total ?? 0;
@@ -134,6 +135,29 @@ export async function changeCampaignStatus(id: string, status: NewCampaignStatus
   return campaign;
 }
 
+/**
+ * Records which campaigns the creator's payouts came from, oldest campaign first.
+ * Call it after a payout, so a later deletion only takes back credits that were not paid out.
+ */
+export async function assignPayouts(creator_email: string, session: ClientSession) {
+  const creator = await User.findOne({ user_email: creator_email }).session(session);
+  if (!creator) return;
+  const campaigns = await Campaign.find({ creator_email })
+    .select('+withdrawn_credits')
+    .sort({ createdAt: 1, _id: 1 })
+    .session(session);
+
+  // Whatever the campaigns raised that the creator no longer holds was paid out
+  const unpaid = campaigns.reduce((total, c) => total + c.amount_raised - c.withdrawn_credits, 0);
+  let unassigned = unpaid - creator.raised_credits;
+  for (const campaign of campaigns) {
+    const credits = Math.min(unassigned, campaign.amount_raised - campaign.withdrawn_credits);
+    if (credits <= 0) continue;
+    await Campaign.updateOne({ _id: campaign._id }, { $inc: { withdrawn_credits: credits } }, { session });
+    unassigned -= credits;
+  }
+}
+
 type DeleteActor = Pick<Actor, 'role' | 'user_email'>;
 
 /**
@@ -157,21 +181,13 @@ export async function deleteCampaignInSession(id: string, actor: DeleteActor, se
   }
 
   if (isAdmin) {
-    // The platform covers whatever the creator already withdrew, so credits from other campaigns stay
-    const [others] = await Contribution.aggregate<{ total: number }>([
-      { $match: { creator_email: campaign.creator_email, status: 'approved', campaign_id: { $ne: campaign._id } } },
-      { $group: { _id: null, total: { $sum: '$contribution_amount' } } },
-    ]).session(session);
-    const left = {
-      $max: [
-        '$reserved_credits',
-        { $subtract: ['$raised_credits', approvedTotal] },
-        { $min: ['$raised_credits', others?.total ?? 0] },
-      ],
-    };
+    // The platform covers what this campaign already paid out, so credits from other campaigns stay
+    await assignPayouts(campaign.creator_email, session); // payouts made before they were recorded
+    const { withdrawn_credits } = await Campaign.findById(id).select('+withdrawn_credits').session(session).orFail();
+    const unpaid = approvedTotal - withdrawn_credits;
     await User.updateOne(
       { user_email: campaign.creator_email },
-      [{ $set: { raised_credits: left } }],
+      [{ $set: { raised_credits: { $max: ['$reserved_credits', { $subtract: ['$raised_credits', unpaid] }] } } }],
       { session, updatePipeline: true },
     );
   } else {
@@ -197,6 +213,8 @@ export async function deleteCampaignInSession(id: string, actor: DeleteActor, se
   }
   await Contribution.updateMany(refundable, { status: 'refunded' }, { session });
   await Campaign.deleteOne({ _id: campaign._id }, { session });
+  // An owner refunds paid-out credits from their other campaigns, so the payout now belongs to those
+  if (!isAdmin) await assignPayouts(campaign.creator_email, session);
   return campaign;
 }
 

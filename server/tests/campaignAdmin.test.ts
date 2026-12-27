@@ -5,7 +5,7 @@ import { Contribution } from '../src/models/Contribution';
 import { Notification } from '../src/models/Notification';
 import { User } from '../src/models/User';
 import * as email from '../src/services/email.service';
-import { addCampaign, addUser, call, useDatabase } from './helpers';
+import { addCampaign, addUser, call, inDays, useDatabase } from './helpers';
 
 useDatabase();
 
@@ -201,7 +201,8 @@ test('credits from another campaign can still be withdrawn after an admin delete
 test('an approval at the same moment as an admin deletion is still counted', async () => {
   const { admin, creator, b } = await twoCampaigns(200, 200, 200);
   for (let round = 1; round <= 5; round++) {
-    const paidOut = await addCampaign({ amount_raised: 200 });
+    // The oldest campaign, because payouts come from the oldest first
+    const paidOut = await addCampaign({ amount_raised: 200, createdAt: inDays(-1) });
     await contribute(paidOut, 'ana', 200, 'approved');
     const pending = await contribute(b, 'ben', 100, 'pending');
     const results = await Promise.all([
