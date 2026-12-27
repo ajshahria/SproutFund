@@ -5,6 +5,7 @@ import { SignupGrant } from '../src/models/SignupGrant';
 import { User } from '../src/models/User';
 import { Withdrawal } from '../src/models/Withdrawal';
 import { createCampaign } from '../src/services/campaign.service';
+import { changeUserRole, removeUser } from '../src/services/user.service';
 import { addCampaign, addUser, call, inDays, useDatabase } from './helpers';
 
 const deleteUser = vi.hoisted(() => vi.fn());
@@ -175,6 +176,46 @@ test('a user already missing from Firebase can still be removed', async () => {
   deleteUser.mockRejectedValueOnce(Object.assign(new Error('gone'), { code: 'auth/user-not-found' }));
   expect((await call('delete', `/users/${user.id}`, admin)).status).toBe(200);
   expect(await User.findById(user.id)).toBeNull();
+});
+
+const demote = (user: { id: string }, admin: { id: string }) =>
+  call('patch', `/users/${user.id}/role`, admin, { role: 'supporter' });
+const remove = (user: { id: string }, admin: { id: string }) => call('delete', `/users/${user.id}`, admin);
+
+test.each([
+  ['demote each other', demote, demote],
+  ['remove each other', remove, remove],
+  ['demote and remove each other', demote, remove],
+])('when two admins %s at the same moment, one stays an admin', async (_name, first, second) => {
+  for (let i = 0; i < 5; i++) {
+    await User.deleteMany({});
+    deleteUser.mockClear();
+    const [a, b] = [await addUser('admin', 'a'), await addUser('admin', 'b')];
+    const results = await Promise.all([first(b, a), second(a, b)]);
+    expect(await User.countDocuments({ role: 'admin' })).toBe(1);
+    expect(results.filter((r) => r.status === 200)).toHaveLength(1);
+    // Nobody loses their login unless they were really removed
+    expect(deleteUser).toHaveBeenCalledTimes(2 - (await User.countDocuments()));
+  }
+});
+
+test('when three admins demote each other in a circle, one stays an admin', async () => {
+  for (let i = 0; i < 5; i++) {
+    await User.deleteMany({});
+    const [a, b, c] = [await addUser('admin', 'a'), await addUser('admin', 'b'), await addUser('admin', 'c')];
+    await Promise.all([demote(b, a), demote(c, b), demote(a, c)]);
+    expect(await User.countDocuments({ role: 'admin' })).toBeGreaterThan(0);
+  }
+});
+
+test('someone who just stopped being an admin cannot change or remove users', async () => {
+  const admin = await addUser('admin');
+  const user = await addUser('supporter');
+  await User.updateOne({ _id: admin.id }, { role: 'supporter' });
+  await expect(changeUserRole(user.id, 'creator', admin)).rejects.toMatchObject({ status: 403, code: 'FORBIDDEN' });
+  await expect(removeUser(user.id, admin)).rejects.toMatchObject({ status: 403, code: 'FORBIDDEN' });
+  expect((await User.findById(user.id).orFail()).role).toBe('supporter');
+  expect(deleteUser).not.toHaveBeenCalled();
 });
 
 const NEW_CAMPAIGN = {
