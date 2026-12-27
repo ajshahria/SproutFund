@@ -3,6 +3,7 @@ import { Campaign } from '../src/models/Campaign';
 import { Contribution } from '../src/models/Contribution';
 import { Notification } from '../src/models/Notification';
 import { User } from '../src/models/User';
+import { createContribution } from '../src/services/contribution.service';
 import { addCampaign, addUser, call, inDays, useDatabase } from './helpers';
 
 useDatabase();
@@ -154,4 +155,18 @@ test('/review shows only pending contributions to my campaigns, oldest first', a
   const res = await call('get', '/contributions/review', creator);
   expect(res.status).toBe(200);
   expect(res.body.data.map((c: { contribution_amount: number }) => c.contribution_amount)).toEqual([1, 2]);
+});
+
+// Each change happens after the supporter's request passed the login and role checks
+test.each([
+  ['suspended', { status: 'suspended' }, 'ACCOUNT_SUSPENDED'],
+  ['made a creator', { role: 'creator' }, 'FORBIDDEN'],
+])('a supporter who was just %s cannot contribute', async (_name, change, code) => {
+  const supporter = await addUser('supporter', 'supporter', { credits: 100 });
+  const campaign = await addCampaign();
+  await User.updateOne({ _id: supporter.id }, change);
+  await expect(createContribution({ campaign_id: campaign.id, contribution_amount: 40 }, supporter))
+    .rejects.toMatchObject({ status: 403, code });
+  expect(await creditsOf('supporter')).toBe(100);
+  expect(await Contribution.countDocuments()).toBe(0);
 });
