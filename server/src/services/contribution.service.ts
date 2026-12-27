@@ -36,6 +36,9 @@ export async function createContribution(input: CreateContributionInput, support
     );
     if (!campaign) throw new AppError(404, 'Campaign not found', 'NOT_FOUND');
     if (campaign.deadline <= new Date()) throw new AppError(409, 'This campaign has ended', 'CAMPAIGN_ENDED');
+    if (await User.exists({ user_email: campaign.creator_email, status: 'suspended' }).session(session)) {
+      throw new AppError(409, 'This campaign is not taking contributions right now', 'CREATOR_SUSPENDED');
+    }
     if (contribution_amount < campaign.minimum_contribution) {
       throw new AppError(400, `The minimum contribution is ${campaign.minimum_contribution} credits`, 'BELOW_MINIMUM');
     }
@@ -85,7 +88,10 @@ export async function listSupporterContributions(supporterEmail: string, query: 
 export const listContributionsToReview = (creatorEmail: string) =>
   Contribution.find({ creator_email: creatorEmail, status: 'pending' }).sort({ current_date: 1, _id: 1 });
 
-/** Approves or rejects a pending contribution to one of the creator's campaigns, and moves its credits. */
+/**
+ * Approves or rejects a pending contribution to one of the creator's campaigns, and moves its credits.
+ * While the creator or campaign is suspended it can only be rejected, so supporters can still be refunded.
+ */
 export async function reviewContribution(id: string, status: 'approved' | 'rejected', creatorEmail: string) {
   const { contribution, message } = await mongoose.connection.transaction(async (session) => {
     // Only a pending contribution matches, so its credits move once
@@ -105,8 +111,22 @@ export async function reviewContribution(id: string, status: 'approved' | 'rejec
 
     const { campaign_id, campaign_title, contribution_amount, supporter_email } = contribution;
     if (status === 'approved') {
-      await Campaign.updateOne({ _id: campaign_id }, { $inc: { amount_raised: contribution_amount } }, { session });
-      await User.updateOne({ user_email: creatorEmail }, { $inc: { raised_credits: contribution_amount } }, { session });
+      const creator = await User.updateOne(
+        { user_email: creatorEmail, status: 'active' },
+        { $inc: { raised_credits: contribution_amount } },
+        { session },
+      );
+      if (creator.matchedCount === 0) {
+        throw new AppError(403, 'Your account is suspended, so you can only reject contributions', 'ACCOUNT_SUSPENDED');
+      }
+      const campaign = await Campaign.updateOne(
+        { _id: campaign_id, status: { $ne: 'suspended' } },
+        { $inc: { amount_raised: contribution_amount } },
+        { session },
+      );
+      if (campaign.matchedCount === 0) {
+        throw new AppError(409, 'This campaign is suspended, so you can only reject its contributions', 'CAMPAIGN_SUSPENDED');
+      }
     } else {
       await User.updateOne({ user_email: supporter_email }, { $inc: { credits: contribution_amount } }, { session });
     }

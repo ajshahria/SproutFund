@@ -91,7 +91,7 @@ export function ReportsTable() {
               askThenResolve(
                 {
                   title: "Suspend campaign?",
-                  message: `${title} will be hidden and take no contributions. You can restore it in Manage Campaigns.`,
+                  message: `${title} will be hidden and take no contributions. Contributions waiting for review can only be rejected. You can restore it in Manage Campaigns.`,
                   confirmLabel: "Suspend",
                 },
                 () =>
@@ -134,7 +134,7 @@ export function ReportsTable() {
               askThenResolve(
                 {
                   title: "Suspend creator?",
-                  message: `${creator.display_name} will not be able to add campaigns or withdraw. Their campaigns stay visible. You can reactivate them in Manage Users.`,
+                  message: `${creator.display_name} will not be able to add or edit campaigns, approve contributions or withdraw. Their campaigns stay visible but take no contributions. You can reactivate them in Manage Users.`,
                   confirmLabel: "Suspend",
                 },
                 () =>
