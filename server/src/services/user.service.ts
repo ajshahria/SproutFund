@@ -1,4 +1,4 @@
-import mongoose from 'mongoose';
+import mongoose, { type ClientSession } from 'mongoose';
 import { firebaseAuth } from '../config/firebase';
 import { Campaign } from '../models/Campaign';
 import { Contribution } from '../models/Contribution';
@@ -22,11 +22,26 @@ function assertNotSelf(id: string, admin: Admin) {
   }
 }
 
+/**
+ * Checks again that the person making the change is still an admin.
+ * Writing to them makes two admins who demote or remove each other at the same moment conflict,
+ * so the second one is refused and an admin always remains.
+ */
+async function assertStillAdmin(admin: Admin, session: ClientSession) {
+  const { matchedCount } = await User.updateOne(
+    { _id: admin.id, role: 'admin' },
+    { $set: { updatedAt: new Date() } },
+    { session },
+  );
+  if (matchedCount === 0) throw new AppError(403, 'You do not have permission to do this', 'FORBIDDEN');
+}
+
 export const listUsers = () => User.find().sort({ createdAt: -1, _id: -1 });
 
 export async function changeUserRole(id: string, role: NewUserRole, admin: Admin) {
   assertNotSelf(id, admin);
   return mongoose.connection.transaction(async (session) => {
+    await assertStillAdmin(admin, session);
     const user = await User.findById(id).session(session);
     if (!user) throw notFound();
     if (user.role === 'creator' && role !== 'creator') {
@@ -63,6 +78,7 @@ async function deleteFirebaseAccount(uid: string) {
 export async function removeUser(id: string, admin: Admin) {
   assertNotSelf(id, admin);
   await mongoose.connection.transaction(async (session) => {
+    await assertStillAdmin(admin, session);
     const user = await User.findById(id).session(session);
     if (!user) throw notFound();
     const email = user.user_email;
