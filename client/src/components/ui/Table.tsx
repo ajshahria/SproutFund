@@ -35,7 +35,10 @@ export function Table<T>({ caption, columns, rows, rowKey }: TableProps<T>) {
           {rows.map((row) => (
             <tr key={rowKey(row)}>
               {columns.map((column) => (
-                <td key={column.header} className="px-4 py-3">
+                <td
+                  key={column.header}
+                  className="max-w-72 px-4 py-3 wrap-break-word has-[button]:max-w-none"
+                >
                   {column.cell(row)}
                 </td>
               ))}

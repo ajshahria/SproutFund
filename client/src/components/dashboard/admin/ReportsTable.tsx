@@ -183,10 +183,10 @@ export function ReportsTable() {
                 {
                   header: "Reporter",
                   cell: ({ report }) => (
-                    <>
+                    <div className="min-w-36 wrap-anywhere">
                       <p className="font-medium">{report.reporter_name}</p>
                       <p className="text-slate-600">{report.reporter_email}</p>
-                    </>
+                    </div>
                   ),
                 },
                 {

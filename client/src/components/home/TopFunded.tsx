@@ -50,7 +50,7 @@ export function TopFunded() {
                       src={campaign.campaign_image_url}
                       alt=""
                       loading="lazy"
-                      className="aspect-8/5 w-full object-cover"
+                      className="aspect-8/5 w-full bg-slate-200 object-cover"
                     />
                     <div className="p-5">
                       <h3 className="font-semibold wrap-anywhere group-hover:text-primary">

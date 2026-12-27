@@ -23,7 +23,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <QueryProvider>
           <AuthProvider>{children}</AuthProvider>
         </QueryProvider>
-        <Toaster position="top-right" />
+        {/* Below the top bar, so messages never cover the bell or the credits. */}
+        <Toaster position="top-right" containerStyle={{ top: 72 }} />
       </body>
     </html>
   );
