@@ -1,8 +1,10 @@
 import { z } from 'zod';
+import { requestId } from './requestId';
 
 export const createContributionSchema = z.object({
   campaign_id: z.string().regex(/^[0-9a-f]{24}$/i, 'Not a valid campaign ID'),
   contribution_amount: z.int().min(1),
+  request_id: requestId,
 });
 
 export const myContributionsSchema = z.object({
