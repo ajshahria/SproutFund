@@ -15,9 +15,9 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
     res.status(400).json({ message, code: 'VALIDATION_ERROR' });
   } else if (err instanceof MongooseError.CastError) {
     res.status(400).json({ message: `Invalid ${err.path}`, code: 'BAD_REQUEST' });
-  } else if (err.type === 'entity.parse.failed' || err.type === 'entity.too.large') {
-    // Raised by express.json()
-    res.status(400).json({ message: 'Invalid request body', code: 'BAD_REQUEST' });
+  } else if (err.status >= 400 && err.status < 500) {
+    // Raised by Express itself, for example for a body or URL it cannot read
+    res.status(400).json({ message: 'Invalid request', code: 'BAD_REQUEST' });
   } else {
     console.error(err);
     res.status(500).json({ message: 'Something went wrong', code: 'INTERNAL_ERROR' });

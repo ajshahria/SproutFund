@@ -122,6 +122,12 @@ test('name and photo from the form win over the Firebase profile', async () => {
   expect(res.body.data.user).toMatchObject({ display_name: 'Rina D.', photo_url: 'https://i.ibb.co/x/r.png' });
 });
 
+test('a Firebase name made only of spaces falls back to the email', async () => {
+  const res = await login({ ...rina, name: '   ' }, { role: 'supporter' });
+  expect(res.status).toBe(200);
+  expect(res.body.data.user.display_name).toBe('Rina');
+});
+
 test('email and credits in the body are ignored', async () => {
   const res = await login(rina, { role: 'supporter', user_email: 'boss@example.com', credits: 9999 });
   expect(res.body.data.user).toMatchObject({ user_email: 'rina@example.com', credits: 50 });

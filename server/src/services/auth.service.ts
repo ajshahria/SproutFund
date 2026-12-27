@@ -66,7 +66,7 @@ export async function createSession({ idToken, role, display_name, photo_url }: 
     user = await createUser({
       firebase_uid: claims.uid,
       user_email: claims.email,
-      display_name: display_name || claims.name || claims.email.split('@')[0],
+      display_name: display_name || claims.name?.trim() || claims.email.split('@')[0],
       photo_url: photo_url || claims.picture,
       role,
     });

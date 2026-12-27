@@ -30,7 +30,7 @@ export type CreateCampaignInput = z.infer<typeof createCampaignSchema>;
 export type UpdateCampaignInput = z.infer<typeof updateCampaignSchema>;
 
 export const listCampaignsSchema = z.object({
-  search: z.string().trim().max(100).optional(),
+  search: z.string().trim().max(100).regex(/^[^\0]*$/, 'Not a valid search').optional(), // MongoDB refuses \0 in a pattern
   category: category.optional(),
   minGoal: z.coerce.number().int().min(0).optional(),
   maxGoal: z.coerce.number().int().min(0).optional(),
