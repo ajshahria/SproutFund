@@ -11,16 +11,23 @@ import { notify } from './notification.service';
 interface Creator {
   user_email: string;
   display_name: string;
-  status: 'active' | 'suspended';
 }
 
 export async function requestWithdrawal(input: CreateWithdrawalInput, creator: Creator) {
-  if (creator.status === 'suspended') {
-    throw new AppError(403, 'Your account is suspended, so you cannot withdraw', 'ACCOUNT_SUSPENDED');
-  }
   const { withdrawal_credit, payment_system, account_number } = input;
 
   return mongoose.connection.transaction(async (session) => {
+    // Writing to the creator makes a suspension or role change at the same moment conflict and retry
+    const account = await User.findOneAndUpdate(
+      { user_email: creator.user_email, role: 'creator' },
+      { $set: { updatedAt: new Date() } },
+      { returnDocument: 'after', session },
+    );
+    if (!account) throw new AppError(403, 'You do not have permission to do this', 'FORBIDDEN');
+    if (account.status === 'suspended') {
+      throw new AppError(403, 'Your account is suspended, so you cannot withdraw', 'ACCOUNT_SUSPENDED');
+    }
+
     // Available credits must reach the 200 threshold and cover this request
     const { matchedCount } = await User.updateOne(
       {

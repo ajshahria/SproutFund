@@ -10,16 +10,23 @@ import { notify } from './notification.service';
 interface Supporter {
   user_email: string;
   display_name: string;
-  status: 'active' | 'suspended';
 }
 
 export async function createContribution(input: CreateContributionInput, supporter: Supporter) {
-  if (supporter.status === 'suspended') {
-    throw new AppError(403, 'Your account is suspended, so you cannot contribute', 'ACCOUNT_SUSPENDED');
-  }
   const { campaign_id, contribution_amount } = input;
 
   return mongoose.connection.transaction(async (session) => {
+    // Writing to the supporter makes a suspension or role change at the same moment conflict and retry
+    const account = await User.findOneAndUpdate(
+      { user_email: supporter.user_email, role: 'supporter' },
+      { $set: { updatedAt: new Date() } },
+      { returnDocument: 'after', session },
+    );
+    if (!account) throw new AppError(403, 'You do not have permission to do this', 'FORBIDDEN');
+    if (account.status === 'suspended') {
+      throw new AppError(403, 'Your account is suspended, so you cannot contribute', 'ACCOUNT_SUSPENDED');
+    }
+
     // Writing to the campaign makes a deletion or suspension at the same moment conflict and retry.
     // With a plain read, a deletion could miss this contribution and never refund it.
     const campaign = await Campaign.findOneAndUpdate(

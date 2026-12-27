@@ -94,3 +94,13 @@ test('an admin sees every campaign and can filter by status', async () => {
   expect(pending.body.data.map((c: { campaign_title: string }) => c.campaign_title)).toEqual(['P']);
   expect((await call('get', '/campaigns/all?status=nope', admin)).status).toBe(400);
 });
+
+test('a search with a null character returns 400', async () => {
+  const res = await call('get', '/campaigns?search=%00');
+  expect([res.status, res.body.code]).toEqual([400, 'VALIDATION_ERROR']);
+});
+
+test('a badly encoded URL returns 400', async () => {
+  const res = await call('get', '/campaigns/%E0%A4%A');
+  expect([res.status, res.body.code]).toEqual([400, 'BAD_REQUEST']);
+});

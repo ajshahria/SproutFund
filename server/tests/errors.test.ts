@@ -51,6 +51,11 @@ test('validate passes on only the fields in the schema', async () => {
   expect(res.body).toEqual({ amount: 5 });
 });
 
+test('an unknown character set returns 400', async () => {
+  const res = await request(demo).post('/validated').set('Content-Type', 'application/json; charset=foo').send('{}');
+  expect([res.status, res.body.code]).toEqual([400, 'BAD_REQUEST']);
+});
+
 test('malformed JSON returns 400', async () => {
   const res = await request(demo).post('/validated').type('json').send('{bad');
   expect(res.status).toBe(400);

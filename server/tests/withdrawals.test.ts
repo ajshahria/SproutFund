@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { Contribution } from '../src/models/Contribution';
 import { User } from '../src/models/User';
 import { Withdrawal } from '../src/models/Withdrawal';
+import { requestWithdrawal } from '../src/services/withdrawal.service';
 import { addCampaign, addUser, call, inDays, useDatabase } from './helpers';
 
 useDatabase();
@@ -112,4 +113,17 @@ test('/pending shows every pending request to an admin, oldest first', async () 
   const res = await call('get', '/withdrawals/pending', admin);
   expect(res.status).toBe(200);
   expect(res.body.data.map((w: { withdrawal_credit: number }) => w.withdrawal_credit)).toEqual([20, 40]);
+});
+
+// Each change happens after the creator's request passed the login and role checks
+test.each([
+  ['suspended', { status: 'suspended' }, 'ACCOUNT_SUSPENDED'],
+  ['made a supporter', { role: 'supporter' }, 'FORBIDDEN'],
+])('a creator who was just %s cannot withdraw', async (_name, change, code) => {
+  const creator = await addUser('creator', 'creator', { raised_credits: 500 });
+  await User.updateOne({ _id: creator.id }, change);
+  await expect(requestWithdrawal({ ...REQUEST, withdrawal_credit: 200 } as never, creator))
+    .rejects.toMatchObject({ status: 403, code });
+  expect((await User.findById(creator.id).orFail()).reserved_credits).toBe(0);
+  expect(await Withdrawal.countDocuments()).toBe(0);
 });
