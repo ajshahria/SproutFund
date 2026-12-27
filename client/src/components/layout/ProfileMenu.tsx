@@ -70,7 +70,7 @@ export function ProfileMenu({ user, children }: ProfileMenuProps) {
         <div
           role="dialog"
           aria-label="Your account"
-          className="fixed inset-x-4 top-18 rounded-xl border border-slate-200 bg-white p-4 shadow-xl sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:w-72"
+          className="fixed inset-x-4 top-18 rounded-xl border border-slate-200 bg-white p-4 shadow-xl sm:absolute sm:inset-x-auto sm:top-full sm:right-0 sm:mt-2 sm:w-80"
         >
           <div className="flex items-center gap-3">
             <Avatar user={user} className="size-12 text-lg" />
