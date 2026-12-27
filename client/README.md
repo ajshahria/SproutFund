@@ -6,8 +6,6 @@ SproutFund is a crowdfunding site where supporters fund campaigns with credits, 
 | --- | --- |
 | **Live site** | https://sproutfund-client.vercel.app |
 | **Repository** | https://github.com/ajshahria/SproutFund |
-| **Admin email** | `admin@sproutfund.com` |
-| **Admin password** | `sproutfundadmin` |
 
 Payments run in Stripe test mode. Use card `4242 4242 4242 4242` with any future date and any CVC. No real money moves.
 
