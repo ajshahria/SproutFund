@@ -59,8 +59,10 @@ export async function createSession({ idToken, role, display_name, photo_url }: 
 
   let user = await User.findOne({ firebase_uid: claims.uid });
   if (!user) {
-    if (!role) return { needsRole: true };
     if (!claims.email) throw new AppError(400, 'Your account needs an email address', 'EMAIL_REQUIRED');
+    // Otherwise made-up addresses would each earn signup credits
+    if (!claims.email_verified) throw new AppError(403, 'Verify your email address first', 'EMAIL_NOT_VERIFIED');
+    if (!role) return { needsRole: true };
     user = await createUser({
       firebase_uid: claims.uid,
       user_email: claims.email,
