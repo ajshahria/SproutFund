@@ -64,6 +64,11 @@ export async function confirmPayment(sessionId: string, buyer: Buyer) {
     throw new AppError(403, 'This payment belongs to someone else', 'FORBIDDEN');
   }
   if (session.payment_status !== 'paid') throw new AppError(409, 'This payment is not complete', 'NOT_PAID');
+  return addCredits(session, buyer);
+}
+
+/** Saves the payment and adds its credits, unless that was already done. Returns the buyer's balance. */
+async function addCredits(session: Stripe.Checkout.Session, buyer: Pick<Buyer, 'id' | 'user_email' | 'display_name'>) {
   const { credits, amount_usd } = PACKAGES.find((p) => p.id === session.metadata!.package_id)!;
 
   try {
@@ -85,6 +90,30 @@ export async function confirmPayment(sessionId: string, buyer: Buyer) {
     const user = await User.findById(buyer.id).orFail();
     return { credits: user.credits };
   }
+}
+
+/**
+ * Handles a message from Stripe, so a buyer gets the credits even if they never come back to our site.
+ * Stripe repeats the message until it gets a 2xx answer.
+ */
+export async function handleStripeEvent(body: Buffer, signature = '') {
+  if (!env.STRIPE_WEBHOOK_SECRET) throw new AppError(503, 'The payment webhook is not set up', 'WEBHOOK_NOT_SET_UP');
+  let event: Stripe.Event;
+  try {
+    event = stripe.webhooks.constructEvent(body, signature, env.STRIPE_WEBHOOK_SECRET);
+  } catch {
+    throw new AppError(400, 'This message was not signed by Stripe', 'INVALID_SIGNATURE');
+  }
+  if (event.type !== 'checkout.session.completed') return;
+
+  const session = event.data.object;
+  if (session.payment_status !== 'paid' || !session.metadata?.user_id) return;
+  const buyer = await User.findById(session.metadata.user_id);
+  if (!buyer) {
+    console.error(`Paid Stripe session ${session.id} belongs to a removed user, so no credits were added`);
+    return;
+  }
+  await addCredits(session, buyer);
 }
 
 export const listPayments = (userEmail: string) => Payment.find({ user_email: userEmail }).sort({ payment_date: -1 });
