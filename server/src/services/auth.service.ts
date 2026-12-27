@@ -19,7 +19,7 @@ interface NewUser {
 
 async function verifyFirebaseToken(idToken: string): Promise<DecodedIdToken> {
   try {
-    return await firebaseAuth().verifyIdToken(idToken);
+    return await firebaseAuth().verifyIdToken(idToken, true); // true: also refuse deleted or disabled accounts
   } catch (err) {
     const code = String((err as { code?: string }).code);
     if (code.startsWith('auth/') && code !== 'auth/internal-error') {

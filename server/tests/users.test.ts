@@ -10,9 +10,19 @@ import { addCampaign, addUser, call, inDays, useDatabase } from './helpers';
 
 const deleteUser = vi.hoisted(() => vi.fn());
 
-// Stands in for Google's servers: the "token" is the JSON of its own claims
+// Stands in for Google's servers: the "token" is the JSON of its own claims.
+// Like Firebase, it accepts the token of a deleted account unless asked to check.
 vi.mock('../src/config/firebase', () => ({
-  firebaseAuth: () => ({ deleteUser, verifyIdToken: async (token: string) => JSON.parse(token) }),
+  firebaseAuth: () => ({
+    deleteUser,
+    verifyIdToken: async (token: string, checkRevoked?: boolean) => {
+      const claims = JSON.parse(token);
+      if (checkRevoked && deleteUser.mock.calls.some(([uid]) => uid === claims.uid)) {
+        throw Object.assign(new Error('gone'), { code: 'auth/user-not-found' });
+      }
+      return claims;
+    },
+  }),
 }));
 
 useDatabase();
@@ -118,6 +128,15 @@ test('a removed user cannot use an old token, and gets no credits by registering
   expect(again.body.data.user).toMatchObject({ user_email: 'rina@example.com', credits: 0 });
   expect((await call('get', '/users/me', user)).status).toBe(401);
   expect(await SignupGrant.countDocuments()).toBe(1);
+});
+
+test('a removed user cannot come back with an old Firebase login', async () => {
+  const admin = await addUser('admin');
+  const user = { id: (await signUp('rina@example.com', 'uid-1')).body.data.user._id };
+  expect((await call('delete', `/users/${user.id}`, admin)).status).toBe(200);
+  const back = await signUp('rina@example.com', 'uid-1');
+  expect([back.status, back.body.code]).toEqual([401, 'INVALID_TOKEN']);
+  expect(await User.countDocuments({ user_email: 'rina@example.com' })).toBe(0);
 });
 
 test('removing a creator refunds supporters and clears pending withdrawals', async () => {
