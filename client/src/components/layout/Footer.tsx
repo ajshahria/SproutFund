@@ -4,8 +4,8 @@ import { FaFacebookF, FaGithub, FaLinkedinIn } from "react-icons/fa6";
 export const REPO_URL = "https://github.com/ajshahria/SproutFund";
 
 const socialLinks = [
-  { label: "LinkedIn", href: "https://www.linkedin.com", icon: FaLinkedinIn },
-  { label: "Facebook", href: "https://www.facebook.com", icon: FaFacebookF },
+  { label: "LinkedIn", href: "https://www.linkedin.com/in/abdul-julil-shahria/", icon: FaLinkedinIn },
+  { label: "Facebook", href: "https://www.facebook.com/mdshahria70", icon: FaFacebookF },
   { label: "GitHub", href: REPO_URL, icon: FaGithub },
 ];
 
