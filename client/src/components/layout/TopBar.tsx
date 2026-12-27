@@ -3,6 +3,7 @@
 import { useAuth } from "@/hooks/useAuth";
 import { Logo } from "./Footer";
 import { NotificationBell } from "./NotificationBell";
+import { ProfileMenu } from "./ProfileMenu";
 import { SidebarDrawer } from "./Sidebar";
 
 export function TopBar() {
@@ -23,31 +24,15 @@ export function TopBar() {
           </span>
         </p>
         <NotificationBell />
-        <div className="flex min-w-0 items-center gap-2">
-          {user.photo_url ? (
-            // Users can paste a photo from any host, which next/image does not allow.
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={user.photo_url}
-              alt=""
-              className="size-9 shrink-0 rounded-full object-cover"
-            />
-          ) : (
-            <span
-              aria-hidden
-              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-light font-medium text-primary-dark"
-            >
-              {user.display_name.charAt(0).toUpperCase()}
-            </span>
-          )}
+        <ProfileMenu user={user}>
           {/* On phones the drawer shows these instead. */}
-          <div className="hidden min-w-0 text-sm leading-tight sm:block">
-            <p className="max-w-40 truncate font-semibold">
+          <span className="hidden min-w-0 leading-tight sm:block">
+            <span className="block max-w-40 truncate font-semibold">
               {user.display_name}
-            </p>
-            <p className="text-slate-600 capitalize">{user.role}</p>
-          </div>
-        </div>
+            </span>
+            <span className="block text-slate-600 capitalize">{user.role}</span>
+          </span>
+        </ProfileMenu>
       </div>
     </header>
   );
