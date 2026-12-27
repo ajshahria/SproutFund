@@ -4,7 +4,6 @@ import { Hero, HeroFallback } from "@/components/home/Hero";
 import { HowItWorks } from "@/components/home/HowItWorks";
 import { PlatformImpact } from "@/components/home/PlatformImpact";
 import { Reveal } from "@/components/home/Reveal";
-import { sampleCampaigns, sampleStats } from "@/components/home/sample/data";
 import { Testimonials } from "@/components/home/Testimonials";
 import { TopFunded } from "@/components/home/TopFunded";
 
@@ -17,7 +16,7 @@ export default function HomePage() {
         <Hero />
       </Suspense>
       <Reveal>
-        <TopFunded campaigns={sampleCampaigns} />
+        <TopFunded />
       </Reveal>
       <Reveal>
         <HowItWorks />
@@ -26,7 +25,7 @@ export default function HomePage() {
         <Categories />
       </Reveal>
       <Reveal>
-        <PlatformImpact stats={sampleStats} />
+        <PlatformImpact />
       </Reveal>
       <Reveal>
         <Suspense fallback={<div className="h-120" />}>
