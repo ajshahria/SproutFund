@@ -79,7 +79,7 @@ export function ManageUsers() {
     }
     ask({
       title: "Suspend user?",
-      message: `${user.display_name} will not be able to contribute, buy credits, add campaigns or withdraw. You can reactivate them later.`,
+      message: `${user.display_name} will not be able to contribute, buy credits, add or edit campaigns, approve contributions or withdraw. You can reactivate them later.`,
       confirmLabel: "Suspend",
       run: setStatus("suspended"),
       done: `${user.display_name} was suspended.`,

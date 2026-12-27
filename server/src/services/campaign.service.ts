@@ -94,11 +94,20 @@ export const listCreatorCampaigns = (creatorEmail: string) =>
   Campaign.find({ creator_email: creatorEmail }).sort({ deadline: -1 });
 
 export async function updateCampaign(id: string, input: UpdateCampaignInput, creator: Actor) {
-  const campaign = await Campaign.findOneAndUpdate({ _id: id, creator_email: creator.user_email }, input, {
-    returnDocument: 'after',
-  });
-  if (!campaign) throw (await Campaign.exists({ _id: id })) ? notOwner() : notFound();
-  return campaign;
+  if (creator.status === 'suspended') {
+    throw new AppError(403, 'Your account is suspended, so you cannot edit campaigns', 'ACCOUNT_SUSPENDED');
+  }
+  const campaign = await Campaign.findOneAndUpdate(
+    { _id: id, creator_email: creator.user_email, status: { $ne: 'suspended' } },
+    input,
+    { returnDocument: 'after' },
+  );
+  if (campaign) return campaign;
+
+  const current = await Campaign.findById(id);
+  if (!current) throw notFound();
+  if (current.creator_email !== creator.user_email) throw notOwner();
+  throw new AppError(409, 'This campaign is suspended, so you cannot edit it', 'CAMPAIGN_SUSPENDED');
 }
 
 /** Tells the creator inside the app. Call emailCreator with the same text after the transaction. */

@@ -89,6 +89,7 @@ export async function approveWithdrawal(id: string) {
     const { matchedCount } = await User.updateOne(
       {
         user_email: creator_email,
+        status: 'active',
         raised_credits: { $gte: withdrawal_credit },
         reserved_credits: { $gte: withdrawal_credit },
       },
@@ -96,6 +97,9 @@ export async function approveWithdrawal(id: string) {
       { session },
     );
     if (matchedCount === 0) {
+      if (await User.exists({ user_email: creator_email, status: 'suspended' }).session(session)) {
+        throw new AppError(409, 'This creator is suspended. Reactivate them before paying', 'CREATOR_SUSPENDED');
+      }
       throw new AppError(409, 'The creator no longer has these credits', 'INSUFFICIENT_CREDITS');
     }
     await assignPayouts(creator_email, session);
